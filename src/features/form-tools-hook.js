@@ -1,5 +1,5 @@
-/* DynaBoost - page-context helper for Logical names, Last change and God
- * mode.
+/* DynaBoost - page-context helper for Logical names, Last change, God mode
+ * and Find field.
  *
  * Runs in the page's own world, where window.Xrm is. It takes these
  * requests from the content scripts (window.postMessage):
@@ -20,6 +20,14 @@
  *                         comes, a page with no form waits for one, and a
  *                         reload is asked again by the content script.
  *                         Nothing is saved unless you save.
+ *   fields               - Find field: the form's fields, one per column -
+ *                         [{ name, control, label, tab, tabLabel, section,
+ *                         sectionLabel, hidden, locked, where }], where
+ *                         'body', 'header' or 'process'.
+ *   goto   { name, control } - Find field: to that field - its tab opened,
+ *                         a hidden tab, section or field shown (that one
+ *                         only), focused, ringed in gold for a moment;
+ *                         answers { ok, shown: ['tab', 'section', 'field'] }.
  * Nothing is fetched and nothing leaves the page.
  */
 (function () {
@@ -639,13 +647,239 @@
     return god.counts || { waiting: true };
   }
 
+  /* Find field. The form's fields, in its order - tab by tab, section by
+   * section, then the header and the process - one per column: the one in
+   * the body before the header's and the process's, one that shows before
+   * one that is hidden. */
+  const items = (collection) => {
+    const a = read(() => collection.get());
+    return Array.isArray(a) ? a : [];
+  };
+  const placeOf = (control) => (/^header_process_/.test(control) ? 'process' : /^header_/.test(control) ? 'header' : 'body');
+  const parents = (c, at) => {
+    const section = at === 'body' ? read(() => c.getParent()) || null : null;
+    const tab = section ? read(() => section.getParent()) || null : null;
+    return { section: section, tab: tab };
+  };
+  const hiddenNow = (x) => !!x && read(() => x.getVisible()) === false;
+  const weight = (f) => ({ body: 0, header: 2, process: 4 })[f.where] + (f.hidden ? 1 : 0);
+
+  function fieldList() {
+    const X = window.Xrm;
+    const ui = read(() => X.Page.ui);
+    if (!ui || !read(() => X.Page.data.entity)) return { error: 'No record form here yet \u2013 wait until it has loaded.' };
+    const order = [];
+    const seen = new Set();
+    const add = (c) => {
+      const n = read(() => c.getName());
+      if (!n || seen.has(n)) return;
+      seen.add(n);
+      order.push(c);
+    };
+    items(ui.tabs).forEach((t) => items(t.sections).forEach((s) => items(s.controls).forEach(add)));
+    items(ui.controls).forEach(add);
+    const out = [];
+    const at = new Map(); // column -> its place in out
+    for (const c of order) {
+      const attr = read(() => c.getAttribute());
+      const name = attr && read(() => attr.getName());
+      if (!name) continue;
+      const control = c.getName();
+      const where = placeOf(control);
+      const p = parents(c, where);
+      const f = {
+        name: name,
+        control: control,
+        label: String(read(() => c.getLabel()) || ''),
+        tab: (p.tab && read(() => p.tab.getName())) || '',
+        tabLabel: (p.tab && read(() => p.tab.getLabel())) || '',
+        section: (p.section && read(() => p.section.getName())) || '',
+        sectionLabel: (p.section && read(() => p.section.getLabel())) || '',
+        hidden: hiddenNow(c) || hiddenNow(p.section) || hiddenNow(p.tab),
+        locked: read(() => c.getDisabled()) === true,
+        where: where
+      };
+      const i = at.get(name);
+      if (i === undefined) {
+        at.set(name, out.length);
+        out.push(f);
+      } else if (weight(f) < weight(out[i])) out[i] = f;
+    }
+    return out;
+  }
+
+  // The field on the form you see - its whole row, else its label, else its control.
+  function fieldEl(control) {
+    const n = CSS.escape(control);
+    const seen = (sel) => Array.from(document.querySelectorAll(sel)).find((el) => el.getClientRects().length) || null;
+    const box = seen('[data-id="' + n + '-FieldSectionItemContainer"]');
+    if (box) return box;
+    const l = label(control);
+    if (l && l.getClientRects().length) return l.closest('[data-id$="-FieldSectionItemContainer"]') || l;
+    const el = seen('[data-id="' + n + '"]') || seen('[data-id^="' + n + '.fieldControl"]');
+    return el ? el.closest('[data-id$="-FieldSectionItemContainer"]') || el : null;
+  }
+
+  function until(fn, ms) {
+    return new Promise((resolve) => {
+      const end = Date.now() + ms;
+      const look = () => {
+        const v = read(fn);
+        if (v || Date.now() > end) resolve(v || null);
+        else setTimeout(look, 80);
+      };
+      look();
+    });
+  }
+
+  /* The gold ring round the field it went to: over the page, not in it - a
+   * form that redraws the field keeps it - following the field as the form
+   * scrolls and redraws (God mode opening the form up, a tab drawing its
+   * fields late), until Find field closes or goes to another (op unring).
+   * A field not drawn yet is waited for and scrolled to as it comes. */
+  const RING = 'dynaboost-find-ring';
+  let ringFrame = 0;
+
+  function unring() {
+    cancelAnimationFrame(ringFrame);
+    const old = document.getElementById(RING);
+    if (old) old.remove();
+  }
+
+  function ring(control, first) {
+    unring();
+    const r = document.createElement('div');
+    r.id = RING;
+    r.innerHTML =
+      '<style>#' + RING + '{position:fixed;z-index:2147482500;pointer-events:none;border-radius:8px;background:rgba(227,176,75,.08);' +
+      'box-shadow:0 0 0 3px #e3b04b,0 0 0 9px rgba(227,176,75,.22);animation:dbff-ring-in .32s cubic-bezier(.22,1,.36,1)}' +
+      '#' + RING + '.gone{opacity:0}' +
+      '@keyframes dbff-ring-in{from{opacity:0;box-shadow:0 0 0 3px #e3b04b,0 0 0 22px rgba(227,176,75,0)}}' +
+      '@media (prefers-reduced-motion:reduce){#' + RING + '{animation:none}}</style>';
+    document.documentElement.appendChild(r);
+    let el = first;
+    let scrolled = !!first;
+    let looked = 0;
+    // The first seconds: what opens up above it (God mode's sections and
+    // fields) pushes it away - it is scrolled back into view.
+    const settle = Date.now() + 4000;
+    let lastScroll = Date.now();
+    const place = () => {
+      if (!r.isConnected) return;
+      // A field redrawn is looked for again - not on every frame.
+      if ((!el || !el.isConnected || !el.getClientRects().length) && Date.now() - looked > 150) {
+        looked = Date.now();
+        el = fieldEl(control);
+      }
+      const b = el && el.isConnected && el.getBoundingClientRect();
+      if (!b || !b.width) {
+        r.classList.add('gone');
+      } else {
+        const off = b.top < 0 || b.bottom > innerHeight;
+        if (!scrolled || (off && Date.now() < settle && Date.now() - lastScroll > 600)) {
+          scrolled = true;
+          lastScroll = Date.now();
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        r.classList.remove('gone');
+        r.style.left = b.left - 4 + 'px';
+        r.style.top = b.top - 4 + 'px';
+        r.style.width = b.width + 8 + 'px';
+        r.style.height = b.height + 8 + 'px';
+      }
+      ringFrame = requestAnimationFrame(place);
+    };
+    place();
+  }
+
+  // Find field closed: the cursor into the field it went to last.
+  function focusField(control) {
+    const c = control ? read(() => window.Xrm.Page.ui.controls.get(control)) : null;
+    if (!c) return { error: 'This field is not on the form.' };
+    try {
+      c.setFocus();
+    } catch (e) {
+      return { ok: false };
+    }
+    return { ok: true };
+  }
+
+  async function gotoField(name, control) {
+    const X = window.Xrm;
+    const ui = read(() => X.Page.ui);
+    if (!ui) return { error: 'No record form here.' };
+    let c = control ? read(() => ui.controls.get(control)) : null;
+    if (!c && name) {
+      // By the column alone: the one Find field would list.
+      const list = fieldList();
+      const f = Array.isArray(list) ? list.find((x) => x.name === name) : null;
+      c = f ? read(() => ui.controls.get(f.control)) : null;
+    }
+    if (!c) return { error: 'This field is not on the form.' };
+    const cname = c.getName();
+    const where = placeOf(cname);
+    const p = parents(c, where);
+    // Shown only what hides it - nothing else of the form changes. With God
+    // mode on (Find field turns it on for a hidden field), noted as God mode
+    // notes what it shows: its \u00d7 hides them again.
+    const shown = [];
+    const show = (obj, what) => {
+      if (!hiddenNow(obj)) return;
+      if (god.on) note(obj, 'visible', false);
+      obj.setVisible(true);
+      shown.push(what);
+    };
+    show(p.tab, 'tab');
+    show(p.section, 'section');
+    show(c, 'field');
+    if (p.tab) {
+      try {
+        if (p.tab.getDisplayState() !== 'expanded') p.tab.setDisplayState('expanded');
+      } catch (e) {
+        /* a tab that does not fold */
+      }
+      try {
+        p.tab.setFocus();
+      } catch (e) {
+        /* already the tab you see */
+      }
+    }
+    // A tab draws its fields a moment after it opens; the header's and the
+    // process's come out as the field is focused.
+    let el = await until(() => fieldEl(cname), where === 'body' ? 2500 : 300);
+    try {
+      c.setFocus();
+    } catch (e) {
+      /* a control that takes no focus (read-only, a custom one) - scrolled to all the same */
+    }
+    if (!el) el = await until(() => fieldEl(cname), 2500);
+    if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Drawn later (God mode's redraw, a slow tab): the ring waits for it.
+    ring(cname, el);
+    return { ok: true, shown: shown, found: !!el };
+  }
+
+  // Asked again while not yet answered (see find-field.js): once is enough.
+  const answered = [];
+
   on(window, 'message', (e) => {
     if (e.source !== window) return;
     const d = e.data;
     if (!d || d.source !== SRC || !d.op) return;
+    if (d.op === 'fields' || d.op === 'goto' || d.op === 'focus') {
+      if (d.id && answered.indexOf(d.id) >= 0) return;
+      if (d.id) answered.push(d.id);
+      if (answered.length > 20) answered.shift();
+      const reply = (result) => d.id && window.postMessage({ source: SRC + '-reply', id: d.id, result: result }, location.origin);
+      if (d.op === 'fields') reply(fieldList());
+      else if (d.op === 'focus') reply(focusField(d.control));
+      else gotoField(d.name, d.control).then(reply, (err) => reply({ error: String((err && err.message) || err) }));
+      return;
+    }
     let result = null;
     if (d.op === 'names') names(d.on, d.dark);
     if (d.op === 'changes') changes(d.on, d.dark, d.data);
+    if (d.op === 'unring') unring();
     if (d.op === 'god') result = godMode(d.on);
     if (d.op === 'still-locked') result = stillLocked();
     if (d.op === 'clone-read') result = cloneRead();
@@ -665,9 +899,10 @@
     if (lc.observer) lc.observer.disconnect();
     clearInterval(beat);
     hideFrame();
+    cancelAnimationFrame(ringFrame);
     clearTimeout(timer);
     clearTimeout(god.timer);
     clearTimeout(lc.timer);
-    document.querySelectorAll('.db-ln, .db-lc, #dynaboost-lc-card').forEach((b) => b.remove());
+    document.querySelectorAll('.db-ln, .db-lc, #dynaboost-lc-card, #' + RING).forEach((b) => b.remove());
   };
 })();

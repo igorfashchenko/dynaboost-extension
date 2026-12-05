@@ -40,8 +40,14 @@
     return out;
   }
 
+  /* Not in the view designer: its icon font is asked for at a wrong address
+   * (…/view/assets/… answers with a page, not a font), and the browser blames
+   * the script whose measuring first made the page lay out - this one. Its
+   * panels do not jump anyway. */
+  const designer = () => /\/view(\/|$)/i.test(location.pathname);
+
   function leave() {
-    if (!on || until > Date.now()) return;
+    if (!on || until > Date.now() || designer()) return;
     noted = [];
     const seen = new Set();
     for (const p of panes()) {
@@ -56,7 +62,7 @@
   }
 
   function back() {
-    if (!on || (!noted.length && !field)) return;
+    if (!on || (!noted.length && !field) || designer()) return;
     until = Date.now() + GUARD;
     given = false;
     cancelAnimationFrame(frame);

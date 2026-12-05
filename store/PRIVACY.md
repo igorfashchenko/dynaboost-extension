@@ -1,6 +1,6 @@
 # DynaBoost — Privacy Policy
 
-_Last updated: 21 November 2026_
+_Last updated: 2 December 2026_
 
 DynaBoost is a browser extension that adds productivity tools to Microsoft
 Power Apps, Power Automate, Dynamics 365 and Azure DevOps pages.
@@ -20,8 +20,13 @@ Power Apps, Power Automate, Dynamics 365 and Azure DevOps pages.
   your existing session. Some tools that you start
   yourself write back to it — for example saving a draft workflow or journey,
   or a field's value you change with Edit in Form as JSON, or the columns of
-  views you copy with Copy view columns, or the plug-in trace log setting
-  you change in Plugin traces.
+  views you copy with Copy view columns, or the rows of a table you copy to
+  another environment with Copy data, or the plug-in trace log setting you
+  change in Plugin traces.
+- **Find field** reads the names, labels and places of the fields of the
+  form you have open, from the page itself, each time you open its search
+  box - nothing is fetched, stored or sent - and a field it shows for you is
+  shown in that page only, until the form is loaded again.
 - **Clear cache** removes, when you click it, what the site you are on (a
   Dynamics 365 environment, make.powerapps.com, Power Automate or Azure
   DevOps) keeps in your browser — its saved data, page settings, cached
@@ -42,7 +47,12 @@ Power Apps, Power Automate, Dynamics 365 and Azure DevOps pages.
   make.powerapps.com, reads a table's views and saves the ones you change
   in a tab of that environment with your own sign-in: one it opens in the
   background, after asking you unless you chose "Don't ask again", and
-  closes as soon as it is done.
+  closes as soon as it is done. Copy data reads the rows of the table you
+  pick in a tab of the environment you are in and writes the rows you tick
+  in a tab of the environment you choose, the same way - from one of your
+  environments to another, never anywhere else, and nothing of the rows is
+  kept in the browser: only the names of the tables in which the rows a
+  table names inside its texts were found, to look there first next time.
 - **Impersonate.** When you choose to work as another user of your
   Dynamics 365 environment in one tab, DynaBoost asks your browser to add
   Dataverse's impersonation header (`MSCRMCallerID`, with that user's id)
@@ -75,7 +85,11 @@ Power Apps, Power Automate, Dynamics 365 and Azure DevOps pages.
   Load. The text is used to fill that editor and is not stored or sent
   anywhere.
 - **Local storage.** DynaBoost stores its own settings in your browser
-  (which tools are on, the order you arranged the panel's sections and
+  (which tools are on, whether DynaBoost is light, dark or as your browser,
+  whether its Christmas look is on,
+  the keys you set to open the panel, for Find field and for the Laser
+  pointer and the Spotlight, whether Find field is on and where its
+  magnifiers show, the order you arranged the panel's sections and
   tiles in for each site, which sections you folded, whether the panel shows
   tiles or a compact list, the host names of environments you entered, your
   shortcuts to solutions and apps in My shortcuts (with their names and
@@ -84,7 +98,7 @@ Power Apps, Power Automate, Dynamics 365 and Azure DevOps pages.
   definitions and of views from before your saves - the five newest of each,
   removed after 14 days, the names and addresses of your environments as make.powerapps.com
   lists them (for Compare), whether to ask before
-  opening a tab in the background, the Presenting tools' switches, keys and Spotlight size, the version the help page was last opened in, the version DynaBoost was updated to until What's new is opened (for the dot on the help button), the id of the app you last worked in, for each Dynamics 365 environment (so links to records open in that app), a short note for the make.powerapps.com tab that Edit in... or Edit table opens (which web resource, command or table to show there - removed as that tab reads it, ignored after two minutes), the command bars of the last five tables Form as JSON read (as Dynamics gave them, to show them at once next time; removed after 14 days), a count of how often the tools were used, so the
+  opening a tab in the background, the Laser pointer's and the Spotlight's switches and the Spotlight's size, the version the help page was last opened in, the version DynaBoost was updated to until What's new is opened (for the dot on the help button), the id of the app you last worked in, for each Dynamics 365 environment (so links to records open in that app), a short note for the make.powerapps.com tab that Edit in... or Edit table opens (which web resource, command or table to show there - removed as that tab reads it, ignored after two minutes), the command bars of the last five tables Form as JSON read (as Dynamics gave them, to show them at once next time; removed after 14 days), a count of how often the tools were used, so the
   panel can suggest a rating after a while and after an update, and for the
   Time saved counter how many times each tool was used and the time that saved). You can remove them by removing
   the extension.

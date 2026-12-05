@@ -107,8 +107,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
 // ---------- backups kept in this browser ----------
 
-/* Edit flow, Edit journey and Copy view columns keep the version a save replaces, in
- * chrome.storage.local: the 5 newest of each, none older than 14 days (the
+/* Edit flow, Edit journey and Copy view columns keep the version a save
+ * replaces, in chrome.storage.local: the 5 newest of each, none older than 14 days (the
  * editors trim them when they save). Trimmed here too when the browser starts
  * or DynaBoost is installed or updated, so old ones go even if the editor is
  * never opened again. A flow backup older than this rule kept the flow twice
@@ -270,7 +270,7 @@ async function throughSignIn(tabId, host) {
   await chrome.tabs.update(tabId, { url: 'https://' + host + '/main.aspx' });
   const state = await settle(tabId, host, 30000);
   if (state !== 'ok') return state;
-  await chrome.tabs.update(tabId, { url: 'https://' + host + '/api/data/v9.2/' });
+  await chrome.tabs.update(tabId, { url: 'https://' + host + API_PAGE });
   await pause(400);
   return settle(tabId, host, 20000);
 }
@@ -393,6 +393,21 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     apiInEnvironment(host, calls, !!msg.serial, sender.tab).then(reply);
     return true;
   }
+  if (msg.type === 'DB_ENV_DATA') {
+    const calls = (Array.isArray(msg.calls) ? msg.calls : []).slice(0, 60).map((c) => ({
+      method: /^(GET|PATCH|DELETE)$/.test(c && c.method) ? c.method : 'GET',
+      path: String((c && c.path) || ''),
+      body: c && c.body !== undefined ? c.body : undefined,
+      prefer: c && typeof c.prefer === 'string' ? c.prefer : undefined,
+      match: c && (c.match === 'new' || c.match === 'there') ? c.match : undefined
+    }));
+    if (!calls.length || !calls.every(dataCallOk)) {
+      reply({ error: 'Not a call DynaBoost makes.' });
+      return;
+    }
+    apiInEnvironment(host, calls, !!msg.serial, sender.tab).then(reply);
+    return true;
+  }
   if (msg.type === 'DB_ENV_CANCEL') {
     cancelEnvJob(sender.tab, String(msg.job || ''));
     return;
@@ -412,6 +427,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
  * background (tabFor) and kept a little while after the last batch, so that
  * the next one does not wait for a tab again, unless the tool says it is done. Only the calls the tool makes, each with its method:
  * views, the tables' definitions, publishing, solutions. */
+/* The page a tab of our own opens in an environment: WhoAmI - a few bytes,
+ * where the Web API's root lists every table of the environment (hundreds of
+ * kilobytes, slow to load in a tab in the background). Any page of the
+ * environment will do: the calls are made from it with its sign-in. */
+const API_PAGE = '/api/data/v9.2/WhoAmI';
+
 const API_CALLS = {
   GET: /^(savedqueries[(?/]|EntityDefinitions\(|solutions\(|solutioncomponents\?|RetrieveCurrentOrganization\()/,
   PATCH: /^savedqueries\([0-9a-f-]{36}\)$/,
@@ -421,6 +442,17 @@ const API_CALLS = {
 const pathOk = (path) => !/\.\.|%2e|\\|^[a-z]+:|^\/\//i.test(path);
 const apiCallOk = (c) => pathOk(c.path) && API_CALLS[c.method].test(c.path);
 
+/* Copy data (copy-data.js) reads and writes rows the same way, in a tab of
+ * each of its two environments: the tables' definitions and rows read, a row
+ * written or - for Undo - deleted by its id, one row a call. Nothing else:
+ * no action, no function, no metadata written. */
+const DATA_CALLS = {
+  GET: /^(EntityDefinitions[(?]|[a-z][a-z0-9_]*\?)/,
+  PATCH: /^[a-z][a-z0-9_]*\([0-9a-f-]{36}\)$/,
+  DELETE: /^[a-z][a-z0-9_]*\([0-9a-f-]{36}\)$/
+};
+// A body on a PATCH only: a GET and a DELETE (Undo) carry none.
+const dataCallOk = (c) => pathOk(c.path) && DATA_CALLS[c.method].test(c.path) && (c.method === 'PATCH') === (c.body !== undefined);
 // Under the 30 s Chrome gives an idle service worker: the timer that closes the tab must still be there.
 const API_TAB_KEPT = 12000;
 const apiTabs = new Map(); // host (+ incognito) -> { id, runs, timer, born } - a tab DynaBoost opened
@@ -458,7 +490,11 @@ chrome.storage.session
   })
   .catch(() => {});
 
-async function apiHere(calls, serial) {
+/* The calls come as JSON text: chrome.scripting.executeScript drops a
+ * property set to null from an object in its args, and a column emptied
+ * (Copy data's copy, its Undo) is just that. */
+async function apiHere(json, serial) {
+  const calls = JSON.parse(json);
   const one = async (c) => {
     try {
       const res = await fetch('/api/data/v9.2/' + c.path, {
@@ -556,7 +592,7 @@ async function tabFor(host, opener, key, borrow) {
       continue;
     }
     const p = (async () => {
-      const tab = await chrome.tabs.create({ url: 'https://' + host + '/api/data/v9.2/', active: false, windowId: opener.windowId, index: opener.index + 1 });
+      const tab = await chrome.tabs.create({ url: 'https://' + host + API_PAGE, active: false, windowId: opener.windowId, index: opener.index + 1 });
       holdApiTab(key, tab.id);
       return { tab: tab, state: await settle(tab.id, host, 30000) };
     })();
@@ -588,13 +624,13 @@ async function apiInEnvironment(host, calls, serial, opener) {
     held = got.held;
     const ours = !!held;
     // Writes go once: a 401 answers before anything is done, so only then is it tried again.
-    let result = await runInPage(tab.id, apiHere, [calls, serial]);
+    let result = await runInPage(tab.id, apiHere, [JSON.stringify(calls), serial]);
     const refused = (r) => r === PAGE_DOWN || (Array.isArray(r) && r.some((x) => x.status === 401));
     if (refused(result) && ours) {
       // The environment wants a sign-in - in our tab, go through it once, as opening the app would.
       const state = await throughSignIn(tab.id, host);
       if (state !== 'ok') return { error: state === 'signin' ? 'signin' : 'unreachable' };
-      result = await runInPage(tab.id, apiHere, [calls, serial]);
+      result = await runInPage(tab.id, apiHere, [JSON.stringify(calls), serial]);
     }
     if (refused(result)) return { error: 'signin' };
     return Array.isArray(result) ? { result: result } : { error: 'No answer from the environment.' };
@@ -677,7 +713,7 @@ async function dvFlow(host, op, id, on, opener, noOpen) {
     if (!tab) {
       if (noOpen) return { error: 'no-tab' };
       ours = true;
-      tab = await chrome.tabs.create({ url: 'https://' + host + '/api/data/v9.2/', active: false, windowId: opener.windowId, index: opener.index + 1 });
+      tab = await chrome.tabs.create({ url: 'https://' + host + API_PAGE, active: false, windowId: opener.windowId, index: opener.index + 1 });
       const state = await settle(tab.id, host, 30000);
       if (state !== 'ok') return { error: state === 'signin' ? 'signin' : 'unreachable' };
     }
@@ -806,6 +842,56 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
       (news || msg.news === true ? '&news=1' : first ? '&top=1' : '');
     chrome.tabs.create({ url: url, index: sender.tab.index + 1 });
   });
+});
+
+/* The gear in the panel, and Open in Settings in the help: the Settings page
+ * (src/settings.html) - one tab of it, also when Chrome's Options opened it.
+ * One already open comes to the front, its window too, at the setting asked
+ * for (#find-field: the page goes there on a hashchange and drops the hash
+ * from its address, so the same setting asked for again is a change too);
+ * else a new one next to the tab asking, in its light or dark (?theme=, the
+ * first paint - then the page follows Appearance). */
+const SETTINGS_PAGE = chrome.runtime.getURL('src/settings.html');
+
+async function openSettings(msg, from) {
+  const at = typeof msg.at === 'string' && /^[a-z0-9-]{1,40}$/.test(msg.at) ? '#' + msg.at : '';
+  // From the tour of what is new: the page marks what is new in it (settings.js).
+  const tour = typeof msg.tour === 'string' && /^\d+\.\d+$/.test(msg.tour) ? '&tour=' + msg.tour : '';
+  let open = null;
+  try {
+    const tabs = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+    open = tabs.find((c) => c.tabId >= 0 && String(c.documentUrl || '').split(/[?#]/)[0] === SETTINGS_PAGE) || null;
+  } catch (e) {
+    /* none found: a new one */
+  }
+  if (open) {
+    try {
+      const props = { active: true };
+      // From the tour, an open Settings tab is loaded again with its marks.
+      if (tour) props.url = SETTINGS_PAGE + '?theme=' + (msg.dark ? 'dark' : 'light') + tour + at;
+      else if (at) {
+        const now = String(open.documentUrl);
+        props.url = now.split('#')[0] + at;
+        // Still at that setting: an empty hash first, or no hashchange - no
+        // gold ring to show where it is.
+        if (now.endsWith(at)) await chrome.tabs.update(open.tabId, { url: now.split('#')[0] + '#' });
+      }
+      await chrome.tabs.update(open.tabId, props);
+      await chrome.windows.update(open.windowId, { focused: true });
+      return;
+    } catch (e) {
+      /* closed meanwhile: a new one */
+    }
+  }
+  const url = SETTINGS_PAGE + '?theme=' + (msg.dark ? 'dark' : 'light') + tour + at;
+  // As Edit flow's editor: from an incognito window, in a regular one.
+  if (!from || from.incognito) await chrome.tabs.create({ url: url });
+  else await chrome.tabs.create({ url: url, windowId: from.windowId, index: from.index + 1, openerTabId: from.id });
+}
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || msg.type !== 'DB_OPEN_SETTINGS' || sender.id !== chrome.runtime.id) return;
+  openSettings(msg, sender.tab).catch(() => {});
 });
 
 // make.powerapps.com shows a solution's cloud flow in a frame from
@@ -964,9 +1050,12 @@ const SAVED = {
   'form-dump:edit': 30,
   'view-columns': 60, // one Apply
   'view-columns:duplicate': 15, // one new view
-  'copy-code': 5, // one copy of a web resource's code
-  'copy-choices': 5, // one copy of a choice's options
-  'plugin-traces': 45 // one tab opened
+  'copy-data': 60, // one Copy done
+  'find-field': 5, // one field gone to
+  'copy-code': 2, // one click
+  'copy-choices': 10, // one click
+  'plugin-traces': 60, // the tab opened
+  'panel-keys': 2 // the panel opened by its keys
 };
 const SAVED_KEY = 'dynaboost.saved';
 let savedQueue = Object.create(null);

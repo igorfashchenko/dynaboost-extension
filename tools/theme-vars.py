@@ -34,8 +34,10 @@ FILES = [
     'src/features/canvas-check.js',
     'src/features/record-history.js',
     'src/features/view-columns.js',
+    'src/features/copy-data.js',
     'src/features/plugin-traces.js',
     'src/help.js',
+    'src/settings.js',
 ]
 
 DECL = re.compile(r'([a-z-]+)(\s*:\s*)([^;{}\'"]*?#[0-9a-fA-F]{3,8}\b[^;{}\'"]*)')

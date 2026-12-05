@@ -267,7 +267,7 @@
   const READS_ONLY = 'It only reads, with your own sign-in. Nothing is changed or sent anywhere else.';
   const NEVER_TIP = 'From now on DynaBoost opens and closes these tabs without asking: make.powerapps.com for the list of your environments, and the other environment’s address to read from it. Only with your own sign-in. Turn asking back on with the switch in Compare.';
 
-  /* The same question in a tab a tool opened (User access, Copy data): the
+  /* The same question in a tab a tool opened (Copy data): the
    * tab has none of the panel's styles, so the dialog brings its own. */
   const ASK_CSS =
     '.db-ask-bg{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding-top:14vh;background:rgba(12,19,37,.32)}' +

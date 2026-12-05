@@ -1,12 +1,17 @@
 /* DynaBoost core: the feature registry, the state of toggles
  * (chrome.storage.local), which features belong to the current page, and
- * the panel, which opens and closes with the toolbar icon.
+ * the panel, which opens and closes with the toolbar icon or its own keys
+ * (Alt + Shift + D, set in Settings).
  *
  * A tile is a 'toggle' (onEnable / onDisable) or an 'action' (onRun).
  * `hosts` limits it to some sites and `when()` to some pages - checked each
  * time the panel opens, since these sites navigate without reloading. A
  * toggle keeps running on every page of its hosts. "Show all" lists the other
  * tiles too, dimmed and inert.
+ *
+ * The switches set once (group 'Automatic') have no tile: they are set in
+ * the Settings tab (src/settings.js) - with the look and the keys - which the
+ * gear in the header opens. They run as any other toggle.
  *
  * A new feature: src/features/<name>.js calls DynaBoost.register({ ... }) and
  * is listed in manifest.json under content_scripts.js (background.js reads
@@ -35,6 +40,8 @@
         openPanel: nop,
         closePanel: nop,
         isDark: () => false,
+        openSettings: nop,
+        ctxActions: { add: nop },
         toast: nop,
         toastLayer: () => document.createElement('div'),
         togglePanel: nop,
@@ -51,7 +58,8 @@
   const STORAGE_KEY = 'dynaboost.features';
   const SHOW_ALL_KEY = 'dynaboost.showAll';
   const VIEW_KEY = 'dynaboost.view'; // 'list': the tools as a compact list, not tiles - every site, every tab
-  const THEME_KEY = 'dynaboost.theme'; // { mode, browser }: the header button's choice, and the browser's mode it was made in
+  const THEME_KEY = 'dynaboost.theme'; // Appearance in Settings: { mode, fixed: true } - Light or Dark; none - Auto (see "light and dark")
+  const PANEL_KEYS_KEY = 'dynaboost.panelKeys'; // the keys that open and close the panel, set in Settings; '' none, absent the default
   const HELP_TILES_KEY = 'dynaboost.helpTiles'; // the tiles' names and icons, for the help page
   const FOLDED_KEY = 'dynaboost.folded'; // the names of the sections folded shut, on every site
   const LAYOUT_KEY = 'dynaboost.layout'; // { v: 2, sites: { <site>: { groups, tiles } } }: the order the panel was arranged in, per site
@@ -208,7 +216,9 @@
    * @param {object} feature
    * @param {string} feature.id        stable key, also the storage key
    * @param {string} feature.name      tile label, two short words at most
-   * @param {string} feature.group     section heading in the panel
+   * @param {string} feature.group     section heading in the panel;
+   *                                   'Automatic': a switch set once, for
+   *                                   good - no tile, it is set in Settings
    * @param {string} feature.icon      inline SVG markup, 24x24 viewBox
    * @param {string} [feature.type]    'toggle' (default) or 'action'
    * @param {string} [feature.hint]    tooltip: a few words (the help says the rest)
@@ -231,6 +241,9 @@
    *                                   the tile's corner - shown when the
    *                                   pointer is on the tile - opens them
    * @param {string} [feature.settingsHint] the pencil's tooltip
+   * @param {boolean}  [feature.hidden]    no tile anywhere: a tool its own keys
+   *                                   or buttons start (Find field), set in
+   *                                   Settings
    * @param {boolean}  [feature.preview]   a tool still being tried: Preview on
    *                                   its tile, and in its tooltip
    * @param {boolean}  [feature.panelResult] actions only: the panel stays open
@@ -316,7 +329,8 @@
   function toggle(id) {
     const feature = features.find((f) => f.id === id);
     if (!feature || feature.type !== 'toggle') return;
-    if (!onThisPage(feature) && !framed.has(id)) return;
+    // An Automatic switch is set for every page (Settings): it acts where its tool works.
+    if (!onThisPage(feature) && !framed.has(id) && groupOf(feature) !== AUTOMATIC) return;
     if (feature.session) {
       pageState[id] = !isOn(id);
       applyFeature(feature);
@@ -542,7 +556,7 @@
     if (host.endsWith('.dynamics.com')) {
       const pg = pageHere();
       if (pg.id && pg.etn) return { kind: 'Record', id: pg.id, sub: pg.etn };
-      if (pg.type === 'entityrecord' && pg.etn) return { kind: 'Record', id: null, sub: pg.etn + ' \u2014 not saved yet' };
+      if (pg.type === 'entityrecord' && pg.etn) return { kind: 'Record', id: null, sub: pg.etn + ' \u2014 not saved yet', subCopy: pg.etn };
       if (pg.etn) return { kind: 'Table', id: pg.etn, sub: null };
       const app = guid(q.get('appid'));
       if (app) return { kind: 'App', id: app, sub: null };
@@ -560,7 +574,7 @@
       ];
       for (const [re, kind] of rules) {
         const m = path.match(re);
-        if (m) return { kind: kind, id: (m[2] || m[1]).toLowerCase(), sub: m[2] ? 'flow ' + m[1].toLowerCase() : null };
+        if (m) return { kind: kind, id: (m[2] || m[1]).toLowerCase(), sub: m[2] ? 'flow ' + m[1].toLowerCase() : null, subCopy: m[2] ? m[1].toLowerCase() : null };
       }
       return null;
     }
@@ -650,8 +664,68 @@
     refs.ctxId.textContent = c.id || '\u2014';
     refs.ctxSub.textContent = c.sub || '';
     refs.ctxSub.style.display = c.sub ? '' : 'none';
+    // What a click on the line under the id copies: the name in it, without the words around.
+    refs.ctxSub.dataset.copy = c.subCopy || c.sub || '';
     refs.ctxCopy.disabled = !c.id;
     refs.ctx.dataset.id = c.id || '';
+  }
+
+  /* A tool's own small button in the context strip, left of the copy button
+   * (over it while an id is shown, so the id keeps its one line) - Find
+   * field's magnifier on a record:
+   *   DynaBoost.ctxActions.add({ id, icon, title, show: () => bool, run: () => void })
+   * icon: inline SVG markup, 24x24 viewBox; title: its tooltip. show() is asked
+   * each time the panel is drawn (DynaBoost.refresh() draws it again); a click
+   * closes the panel and runs it. The same id again replaces the button. */
+  const ctxActions = [];
+
+  function addCtxAction(action) {
+    if (!action || !action.id || typeof action.run !== 'function') return;
+    const at = ctxActions.findIndex((a) => a.id === action.id);
+    if (at >= 0) ctxActions[at] = action;
+    else ctxActions.push(action);
+    queueRender();
+  }
+
+  // Each made once and then only shown or hidden, so the focus on one stays
+  // through a render.
+  function drawCtxActions() {
+    if (!refs || !refs.ctxActs) return;
+    const box = refs.ctxActs;
+    let any = false;
+    for (const a of ctxActions) {
+      let show = true;
+      try {
+        show = typeof a.show !== 'function' || !!a.show();
+      } catch (e) {
+        show = false;
+      }
+      let b = box.querySelector('[data-db-act="' + CSS.escape(a.id) + '"]');
+      if (!b) {
+        b = el('button', 'db-ctx-act');
+        b.type = 'button';
+        b.dataset.dbAct = a.id;
+        b.addEventListener('click', () => {
+          // The action as it is now - the same id may have been added again.
+          const now = ctxActions.find((x) => x.id === b.dataset.dbAct);
+          if (!now) return;
+          setPanel(false);
+          countUse();
+          guarded({ id: now.id, name: now.title || now.id }, () => now.run());
+        });
+        box.appendChild(b);
+      }
+      if (b.__dbIcon !== a.icon) {
+        b.innerHTML = a.icon || '';
+        b.__dbIcon = a.icon;
+      }
+      b.title = a.title || '';
+      b.setAttribute('aria-label', b.title);
+      b.hidden = !show;
+      any = any || show;
+    }
+    box.hidden = !any;
+    refs.ctx.classList.toggle('db-ctx-acting', any);
   }
 
   // ---------- UI ----------
@@ -665,12 +739,13 @@
 
   // ---------- light and dark ----------
 
-  /* Until the header button is used, the panel is dark when the browser
+  /* Appearance, set in Settings. Light or Dark ({ mode, fixed: true }) holds
+   * on every page and tab. Auto - nothing stored - is dark when the browser
    * (prefers-color-scheme) or the page is - the page read once, after it has
    * loaded, so the panel does not change with whatever is on screen when it
-   * opens. The button's choice holds on every page, until the browser's own
-   * mode changes; then the browser wins. */
-  let theme = null; // { mode: 'dark' | 'light', browser: 'dark' | 'light' }
+   * opens. A choice made with the header's moon before Settings ({ mode,
+   * browser }) holds until the browser's own mode changes; then Auto. */
+  let theme = null; // { mode: 'dark' | 'light', fixed: true } - or the moon's { mode, browser: 'dark' | 'light' }
   let pageDark = null; // what the loaded page said
 
   function luminance(color) {
@@ -700,12 +775,14 @@
 
   function readTheme(v) {
     const ok = (x) => x === 'dark' || x === 'light';
-    return v && ok(v.mode) && ok(v.browser) ? { mode: v.mode, browser: v.browser } : null;
+    if (!v || !ok(v.mode)) return null;
+    if (v.fixed === true) return { mode: v.mode, fixed: true };
+    return ok(v.browser) ? { mode: v.mode, browser: v.browser } : null;
   }
 
-  // The browser's mode has changed since the click: the click is over.
+  // The browser's mode has changed since the moon was clicked: the click is over.
   function dropStaleTheme() {
-    if (!theme || theme.browser === browserMode()) return;
+    if (!theme || theme.fixed || theme.browser === browserMode()) return;
     theme = null;
     ext(() => chrome.storage.local.remove(THEME_KEY));
   }
@@ -714,38 +791,21 @@
     return !!(browserDark && browserDark.matches) || pageLooksDark() === true;
   }
 
-  function isDark() {
-    if (theme && theme.browser === browserMode()) return theme.mode === 'dark';
-    return autoDark();
+  // What Appearance sets - 'light' or 'dark' (or the old moon while it holds); null for Auto.
+  function setMode() {
+    return theme && (theme.fixed || theme.browser === browserMode()) ? theme.mode : null;
   }
 
-  const MOON =
-    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
-  const SUN =
-    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/>' +
-    '<path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  function isDark() {
+    const mode = setMode();
+    return mode ? mode === 'dark' : autoDark();
+  }
 
   function applyTheme() {
-    if (!root) return;
-    const dark = isDark();
-    root.classList.toggle('db-dark', dark);
-    const btn = refs && refs.theme;
-    if (!btn) return;
-    // The button shows where it takes you: the moon to go dark, the sun to go light.
-    btn.innerHTML = dark ? SUN : MOON;
-    btn.title = dark ? 'Light mode' : 'Dark mode';
-    btn.setAttribute('aria-label', btn.title);
+    if (root) root.classList.toggle('db-dark', isDark());
   }
 
-  // Kept even when it is what the page alone would give: a choice made on a
-  // light page holds on a dark one too.
-  function toggleTheme() {
-    theme = { mode: isDark() ? 'light' : 'dark', browser: browserMode() };
-    store({ [THEME_KEY]: theme });
-    applyTheme();
-  }
-
-  // The browser switched mode, or the button was used in another tab.
+  // The browser switched mode, or Appearance was set in Settings.
   if (browserDark)
     browserDark.addEventListener('change', () => {
       dropStaleTheme();
@@ -764,6 +824,60 @@
   const INFO =
     '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8.6" stroke="currentColor" stroke-width="1.7"/>' +
     '<path d="M12 11v5.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="7.9" r="1.15" fill="currentColor"/></svg>';
+  // The ×, drawn as the (i) and the gear are - a text glyph sat lower.
+  const CLOSE =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  const GEAR =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/>' +
+    '<path d="M19.4 13.4a7.6 7.6 0 0 0 0-2.8l2-1.6-2-3.4-2.4.9a7.4 7.4 0 0 0-2.4-1.4L14.2 2.6h-4l-.4 2.5a7.4 7.4 0 0 0-2.4 1.4L5 5.6 3 9l2 1.6a7.6 7.6 0 0 0 0 2.8L3 15l2 3.4 2.4-.9a7.4 7.4 0 0 0 2.4 1.4l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.4-1.4l2.4.9 2-3.4-2-1.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+  /* The gear in the header: Settings, in a tab of their own - the switches set
+   * once, the look, the keys. background.js brings a Settings tab already open
+   * to the front; it opens at a setting if asked (its id - 'find-field').
+   * Its first paint is the one it keeps: Light or Dark as set, and for Auto
+   * the browser's (a tab has no page of its own to look dark). */
+  function openSettings(at) {
+    const mode = setMode();
+    const msg = { type: 'DB_OPEN_SETTINGS', dark: mode ? mode === 'dark' : browserMode() === 'dark' };
+    if (typeof at === 'string' && at) msg.at = at;
+    send(msg).catch(() => {});
+    setPanel(false);
+  }
+
+  // ---------- the panel's own keys ----------
+
+  /* The keys that open and close the panel, set in Settings
+   * (dynaboost.panelKeys: Alt + Shift + D out of the box, '' none). Heard in
+   * the page itself before the page's own keys - also while one of its fields
+   * has the focus (not keys that type there: Shift + D) - never in a frame. Esc closes the panel too (buildShell).
+   * A combination is written as src/keys.js writes it. */
+  const KEYS = window.DynaBoostKeys || null;
+  const readPanelKeys = (v) => (typeof v === 'string' ? v : KEYS ? KEYS.DEFAULTS.panel : '');
+  let panelKeys = readPanelKeys();
+
+  function onPanelKeys(e) {
+    if (retired || e.repeat || !e.isTrusted || !panelKeys || KEYS.comboOf(e).combo !== panelKeys) return;
+    if (KEYS.leaveTo && KEYS.leaveTo(e, panelKeys)) return; // Shift + D in a field types a D
+    e.preventDefault();
+    e.stopPropagation();
+    const opening = !(root && root.classList.contains('db-open'));
+    togglePanel();
+    // Time saved: an open by the keys (not a close) - the toolbar icon not reached for.
+    if (opening && root && root.classList.contains('db-open')) send({ type: 'DB_SAVED', id: 'panel-keys', what: '' }).catch(() => {});
+  }
+
+  if (!inFrame && KEYS) {
+    window.addEventListener('keydown', onPanelKeys, true);
+    // Dynamics 365 writes its page anew as it starts (document.open), which
+    // takes every listener off the window: put on again - the same function,
+    // so never twice.
+    timers.push(setInterval(() => window.addEventListener('keydown', onPanelKeys, true), 1000));
+  }
+
+  // Set in Settings.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[PANEL_KEYS_KEY]) panelKeys = readPanelKeys(changes[PANEL_KEYS_KEY].newValue);
+  });
 
   /* After an update the (i) gets a gold dot, as the heart does: What's new
    * is waiting. Its click opens the help there (background.js knows from
@@ -824,19 +938,18 @@
    * Tour -> goes on to the tiles. A step with spot shows a part of the panel
    * that is not a tool (the footer's tiles / list switch), and wears no NEW. */
   const TOUR = {
-    v: '2.43',
+    v: '2.44',
     steps: [
-      { id: 'tiles-list', spot: '.db-view', title: 'Tiles or a compact list', text: 'Beside the pencil: the tools as tiles, or as a compact list two to a line – a long page of tools fits without scrolling. One choice for every site and tab.' },
-      { id: 'plugin-traces', title: 'Plugin traces · Preview', text: 'Why a save failed: the plug-in trace log by execution – every step in order with its time, the error on top in plain words. Our first preview, made at the request of fellow developers, for developers: tell us what works and what is missing – Report a bug or Suggest an idea, Plugin traces is first on the list.', where: 'Dynamics 365 · any page of an app' },
-      { id: 'view-columns', title: 'Copy view columns', text: 'A table’s views made alike in one go: one view’s columns, order and widths on the others – Same columns or Add missing, with or without its filter – previewed, with Versions and Undo.', where: 'Power Apps · a table or a view’s designer' },
-      { id: 'copy-code', title: 'Copy code button', text: 'A switch in Automatic: a web resource you edit gets a Copy code button over its Code box – the whole code on the clipboard in one click.', where: 'Power Apps · a web resource you edit' },
-      { id: 'copy-choices', title: 'Copy choices button', text: 'A switch in Automatic: a choice gets a Copy choices button before Sort – number, label and value, as a table that pastes into Excel.', where: 'Power Apps · a choice or a choice column' }
+      { id: 'settings', spot: '.db-gear', open: 'settings', title: 'Settings', text: 'The gear: one tab with everything you set once – Light, Dark or Auto, the maker portal’s switches (they moved here from the panel), Find field, the pointers. And Alt+Shift+D now opens and closes DynaBoost on any page – other keys, or none, set there. Next opens Settings and shows what is new in it.' },
+      { id: 'find-field', spot: '.db-ctx-act[data-db-act="find-field"]', title: 'Find field', text: 'On a record: Ctrl+Shift+F or the magnifier, type a field’s label or logical name, Enter – its tab opens and the form scrolls to it, ringed in gold; a hidden one turns God mode on. Its keys and magnifiers: Settings → Forms.' },
+      { id: 'copy-data', title: 'Copy data', text: 'Rows of a table copied to another environment with the same id – each compared first (New, Different, Same), the related rows they point at offered too, Undo. From a table’s page, a list or a row’s form.', where: 'Power Apps · an environment, or a model-driven app' },
+      { id: 'table-export', title: 'Export table · Excel', text: 'Download Excel: the list as an .xlsx, the header bold and frozen with a filter; a table’s rows come with each column’s schema name.', where: 'Power Apps · a list' }
     ],
     // On the last step, a gold card: how many more the release has (its What's
     // new entry, less the tour's tools and the tour itself), a few of them.
-    more: { n: 5, chips: ['Export run', 'Copy work item', 'Edit journey', 'Clear cache'], rest: '+ fixes' },
+    more: { n: 3, chips: ['Ctrl+S in classic designers', 'Table name copied'], rest: '+ fixes' },
     // The release's film (help.js FILMS lists them all): its link and length.
-    film: { url: 'https://youtu.be/UfgqoU8N6EA', len: '2:35' }
+    film: { url: 'https://youtu.be/bYEYJRX7i_0', len: '4:09' }
   };
   // The tour and its NEW live on main only - premain is for work, not for
   // being shown what is new. Released: on.
@@ -845,7 +958,9 @@
   let tourNew = new Set(); // tiles wearing NEW
   let tour = null; // { at, tip } while shown
 
-  const tourTiles = () => TOUR.steps.filter((st) => st.spot || features.some((f) => f.id === st.id));
+  // Only a tool with a tile (a switch set in Settings is not shown in the
+  // tour), or a part of the panel (spot).
+  const tourTiles = () => TOUR.steps.filter((st) => st.spot || features.some((f) => f.id === st.id && paneled(f)));
   const tourSteps = () => {
     const tiles = tourTiles();
     return TOUR.film && tiles.length ? [{ film: TOUR.film }].concat(tiles) : tiles;
@@ -907,12 +1022,14 @@
         : kick) +
       '<b class="db-tour-t"></b><p class="db-tour-p"></p>' +
       (here ? '' : '<div class="db-tour-where"><i>Not on this page</i><span></span></div>') +
+
       // ...and says there is more, with the way to it.
       (last ? '<button type="button" class="db-tour-more" data-tour="news" title="See what’s new"><span class="db-tour-more-h"><i>\u2726</i></span><span class="db-tour-more-c"></span></button>' : '') +
       '<div class="db-tour-row">' + dots + (at ? '<button type="button" data-tour="back">Back</button>' : '<button type="button" data-tour="skip">Skip</button>') +
       (last
         ? '<button type="button" class="db-tour-go" data-tour="news">See what’s new →</button>'
-        : '<button type="button" class="db-tour-go" data-tour="next">Next</button>') +
+        // A step that opens what it shows: its Next opens it (Settings, the tour going on there), and this tour goes on here.
+        : '<button type="button" class="db-tour-go" data-tour="' + (st.open === 'settings' ? 'settings' : 'next') + '">Next</button>') +
       '</div>';
     tip.querySelector('.db-tour-t').textContent = st.title;
     tip.querySelector('.db-tour-p').textContent = st.text;
@@ -930,6 +1047,11 @@
       if (!b) return;
       const what = b.getAttribute('data-tour');
       if (what === 'next') showStep(tour.at + 1);
+      else if (what === 'settings') {
+        const mode = setMode();
+        send({ type: 'DB_OPEN_SETTINGS', dark: mode ? mode === 'dark' : browserMode() === 'dark', tour: TOUR.v }).catch(() => {});
+        if (tour.at < tourSteps().length - 1) showStep(tour.at + 1);
+      }
       else if (what === 'back') showStep(Math.max(0, tour.at - 1));
       else if (what === 'news') {
         endTour();
@@ -1037,8 +1159,9 @@
     headTitle.appendChild(el('span', 'db-head-ver', 'v' + chrome.runtime.getManifest().version));
     headText.appendChild(headTitle);
     headText.appendChild(el('div', 'db-head-sub', 'Dynamics 365 toolbelt'));
-    const close = el('button', 'db-close', '\u2715');
+    const close = el('button', 'db-close');
     close.type = 'button';
+    close.innerHTML = CLOSE;
     close.setAttribute('aria-label', 'Close');
     close.addEventListener('click', () => setPanel(false));
     const infoBtn = el('button', 'db-info');
@@ -1047,13 +1170,16 @@
     infoBtn.title = HELP_TIP;
     infoBtn.setAttribute('aria-label', infoBtn.title);
     infoBtn.addEventListener('click', openHelp);
-    const themeBtn = el('button', 'db-theme');
-    themeBtn.type = 'button';
-    themeBtn.addEventListener('click', toggleTheme);
+    const gearBtn = el('button', 'db-gear');
+    gearBtn.type = 'button';
+    gearBtn.innerHTML = GEAR;
+    gearBtn.title = 'Settings';
+    gearBtn.setAttribute('aria-label', gearBtn.title);
+    gearBtn.addEventListener('click', () => openSettings());
     const savedClock = window.DynaBoost.timeSaved ? window.DynaBoost.timeSaved.counter(document) : null;
     head.append(headMark, headText);
     if (savedClock) head.appendChild(savedClock.el);
-    head.append(infoBtn, themeBtn, close);
+    head.append(infoBtn, gearBtn, close);
 
     const ctx = el('div', 'db-ctx');
     const ctxText = el('div', 'db-ctx-text');
@@ -1079,10 +1205,32 @@
         ctxCopy.title = 'Copy id';
       }, 1600);
     };
+    // Marked with the pointer to copy a part of it (a name without its prefix): not a click.
+    const marking = (node) => {
+      const sel = window.getSelection();
+      return !!sel && !sel.isCollapsed && node.contains(sel.anchorNode);
+    };
     ctxCopy.addEventListener('click', copyId);
-    ctxId.addEventListener('click', copyId);
+    ctxId.addEventListener('click', () => marking(ctxId) || copyId());
     ctxId.title = 'Click to copy';
-    ctx.append(ctxText, ctxCopy);
+    // The line under the id - the record's table, a run's flow: a click copies it too, and it alone turns green.
+    ctxSub.addEventListener('click', async () => {
+      const text = ctxSub.dataset.copy;
+      if (!text || marking(ctxSub)) return;
+      const ok = await copyText(text);
+      ctxSub.classList.toggle('db-ctx-sub-copied', ok);
+      ctxSub.classList.toggle('db-ctx-sub-failed', !ok);
+      clearTimeout(ctxSub.__dbTimer);
+      ctxSub.__dbTimer = setTimeout(() => ctxSub.classList.remove('db-ctx-sub-copied', 'db-ctx-sub-failed'), 1600);
+    });
+    ctxSub.title = 'Click to copy';
+    // The tools' buttons, left of the copy button - over it while an id is
+    // shown, so a whole id keeps its line (see ctxActions and panel.css).
+    const ctxActs = el('span', 'db-ctx-acts');
+    ctxActs.hidden = true;
+    const ctxBtns = el('span', 'db-ctx-btns');
+    ctxBtns.append(ctxActs, ctxCopy);
+    ctx.append(ctxText, ctxBtns);
 
     // Sections a feature draws itself, between the context strip and the
     // tiles - pinned solutions. See addSection().
@@ -1152,7 +1300,7 @@
     panel.addEventListener('pointercancel', (e) => dragEnd(e, true));
     panel.addEventListener('lostpointercapture', (e) => dragEnd(e, false));
 
-    return { panel, info: infoBtn, top, body, mid, foot, scope, arrange, reset, view, ctx, ctxKind, ctxId, ctxSub, ctxCopy, theme: themeBtn, thanksBtn: thanks.button, saved: savedClock };
+    return { panel, info: infoBtn, top, body, mid, foot, scope, arrange, reset, view, ctx, ctxKind, ctxId, ctxSub, ctxActs, ctxCopy, gear: gearBtn, thanksBtn: thanks.button, saved: savedClock };
   }
 
   const HEART_SVG =
@@ -1564,6 +1712,8 @@
     markThanks();
     markInfo();
     render();
+    // The Christmas look, a layer of its own (season.js).
+    if (window.DynaBoost.season) window.DynaBoost.season.panel(root);
   }
 
   function queueRender() {
@@ -1612,12 +1762,15 @@
       return;
     }
     renderSections();
+    drawCtxActions();
 
-    // In the order the user arranged them (see "arranging").
+    // In the order the user arranged them (see "arranging"); the switches set
+    // in Settings have no tile.
     const rank = new Map(tileOrder().map((id, i) => [id, i]));
     const byRank = (a, b) => rank.get(a.id) - rank.get(b.id);
-    const here = features.filter(usable).sort(byRank);
-    const elsewhere = features.filter((f) => !usable(f)).sort(byRank);
+    const tiles = panelTiles();
+    const here = tiles.filter(usable).sort(byRank);
+    const elsewhere = tiles.filter((f) => !usable(f)).sort(byRank);
     const listed = showAll || tour ? here.concat(elsewhere) : here;
 
     const groups = new Map();
@@ -1876,16 +2029,17 @@
 
   const groupOf = (f) => f.group || 'Tools';
   /* The switches set once and left on - Open on All, Column defaults, Keep
-   * panel position... - in one section, after the tools. A switch used on
-   * demand (Expand, God mode) stays with its tools. */
+   * panel position... - have no tile, nor does a hidden tool (Find field):
+   * they are set in Settings, not in the panel - not with Show all, not in
+   * the tour. A switch used on demand (Expand, God mode) stays with its
+   * tools. */
   const AUTOMATIC = 'Automatic';
-  const defaultGroups = () => {
-    const all = Array.from(new Set(features.map(groupOf)));
-    return all.filter((g) => g !== AUTOMATIC).concat(all.includes(AUTOMATIC) ? [AUTOMATIC] : []);
-  };
+  const paneled = (f) => !f.hidden && groupOf(f) !== AUTOMATIC;
+  const panelTiles = () => features.filter(paneled);
+  const defaultGroups = () => Array.from(new Set(panelTiles().map(groupOf)));
   const groupOrder = () => ordered(defaultGroups(), layout.groups);
-  const tileOrder = () => ordered(features.map((f) => f.id), layout.tiles);
-  const arranged = () => groupOrder().join('\n') !== defaultGroups().join('\n') || tileOrder().join('\n') !== features.map((f) => f.id).join('\n');
+  const tileOrder = () => ordered(panelTiles().map((f) => f.id), layout.tiles);
+  const arranged = () => groupOrder().join('\n') !== defaultGroups().join('\n') || tileOrder().join('\n') !== panelTiles().map((f) => f.id).join('\n');
 
   /* Where a moved one goes in the site's whole list: first when the panel
    * now shows it first, last when last, else right after the one shown
@@ -2571,6 +2725,10 @@
     closePanel: () => setPanel(false),
     // For the dialogs features open over the page, to match the panel.
     isDark: isDark,
+    // Settings in their tab; at: a setting's id to go to ('find-field').
+    openSettings: openSettings,
+    // A tool's button in the context strip - see addCtxAction().
+    ctxActions: { add: addCtxAction },
     toast: toast,
     toastLayer: toastLayer,
     togglePanel,
@@ -2636,7 +2794,7 @@
   // The NEW of this version's tour only.
   const readTourNew = (v) => new Set(v && v.v === TOUR.v && Array.isArray(v.ids) ? v.ids : []);
 
-  chrome.storage.local.get([STORAGE_KEY, SHOW_ALL_KEY, VIEW_KEY, THEME_KEY, USE_KEY, SAVED_KEY, SAVED_SEEN_KEY, LAYOUT_KEY, NEWS_KEY, FOLDED_KEY, TOUR_KEY, TOUR_NEW_KEY], (data) => {
+  chrome.storage.local.get([STORAGE_KEY, SHOW_ALL_KEY, VIEW_KEY, THEME_KEY, PANEL_KEYS_KEY, USE_KEY, SAVED_KEY, SAVED_SEEN_KEY, LAYOUT_KEY, NEWS_KEY, FOLDED_KEY, TOUR_KEY, TOUR_NEW_KEY], (data) => {
     Object.assign(state, (data && data[STORAGE_KEY]) || {});
     tourDue = TOUR_ON ? (data && data[TOUR_KEY]) || null : null;
     tourNew = TOUR_ON ? readTourNew(data && data[TOUR_NEW_KEY]) : new Set();
@@ -2661,6 +2819,7 @@
     theme = readTheme(data && data[THEME_KEY]);
     dropStaleTheme();
     applyTheme();
+    panelKeys = readPanelKeys(data && data[PANEL_KEYS_KEY]);
     stateLoaded = true;
     features.filter((f) => f.type === 'toggle').forEach(applyFeature);
     queueRender();

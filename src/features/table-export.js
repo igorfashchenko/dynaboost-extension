@@ -1,7 +1,7 @@
 /* Feature: Table export.
  *
  * An action tile: clicking it scrapes the biggest grid on the page and opens a
- * window with the result as Markdown or CSV. Works on the Columns view in
+ * window with the result as Markdown or CSV, or as a CSV or Excel file. Works on the Columns view in
  * make.powerapps.com and on any other Fluent grid, falling back to the header
  * text printed on the page.
  */
@@ -75,57 +75,138 @@
     return s.trim();
   }
 
+  /* The documents a grid may be in: the page and the frames of its own
+   * origin (a frame of another site cannot be read from here). */
+  function docsOf(root, out) {
+    out.push(root);
+    for (const f of root.querySelectorAll('iframe, frame')) {
+      try {
+        if (f.contentDocument && f.contentDocument.body) docsOf(f.contentDocument, out);
+      } catch (e) {
+        /* another site's frame */
+      }
+    }
+    return out;
+  }
+
+  /* The grid with the most cells: a Fluent list (role grid), or a grid of
+   * another make - a tree grid, or one drawn in parts (its rows split
+   * between a pinned and a scrolled part, as a data grid with frozen
+   * columns does). */
   function findGrid() {
-    const grids = Array.from(document.querySelectorAll('[role="grid"]'));
     let best = null;
-    let bestCount = -1;
-    for (const g of grids) {
-      const count = g.querySelectorAll('[role="row"]').length;
-      if (count > bestCount) {
-        best = g;
-        bestCount = count;
+    let bestCount = 0;
+    for (const d of docsOf(document, [])) {
+      for (const g of d.querySelectorAll('[role="grid"], [role="treegrid"]')) {
+        const count = g.querySelectorAll('[role="gridcell"]').length;
+        if (count > bestCount) {
+          best = g;
+          bestCount = count;
+        }
       }
     }
     return best;
   }
 
-  function findScrollParent(el) {
-    let node = el;
-    while (node && node !== document.body) {
-      const style = getComputedStyle(node);
-      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 5) {
-        return node;
-      }
-      node = node.parentElement;
+  const scrolls = (node) => {
+    const style = getComputedStyle(node);
+    return /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 5;
+  };
+
+  /* What scrolls the rows: a box between a row and the grid (a grid that
+   * scrolls inside itself), else one around the grid. */
+  function findScrollParent(grid) {
+    const row = getRows(grid)[0];
+    for (let node = row && row.parentElement; node && node !== grid; node = node.parentElement) {
+      if (scrolls(node)) return node;
     }
-    return document.scrollingElement || document.documentElement;
+    const doc = grid.ownerDocument;
+    for (let node = grid; node && node !== doc.body; node = node.parentElement) {
+      if (scrolls(node)) return node;
+    }
+    return doc.scrollingElement || doc.documentElement;
   }
 
+  // A column's key: the list's own name for it, else its place.
+  function keyOf(c, i) {
+    const k = c.getAttribute('data-automation-key') || c.getAttribute('data-item-key') || c.getAttribute('col-id');
+    if (k) return k;
+    const at = c.getAttribute('aria-colindex');
+    return at ? 'c' + at : 'col' + i;
+  }
+
+  /* What a cell shows, as a person reads it: the icon font's glyphs (a
+   * column type's or a lock's icon) left out, the copy a cell keeps for a
+   * screen reader or a tooltip left out ("Contoso Contoso"), and its
+   * Read only mark. */
+  const GLYPHS = /[\ue000-\uf8ff]/g;
+  function shown(el) {
+    let t = cleanText(el);
+    if (!t) return '';
+    const plain = t.replace(GLYPHS, '').replace(/\s+/g, ' ').trim();
+    if (plain !== t || undouble(plain) !== plain) t = visibleText(el).replace(GLYPHS, '').replace(/\s+/g, ' ').trim();
+    else t = plain;
+    t = undouble(t.replace(/\s*\bRead only$/i, '').replace(/\s*\bPlaceholder Icon Tooltip\b/i, '').trim());
+    return t;
+  }
+
+  /* A column of the row's checkbox or menu, not of the data: a checkbox
+   * that shows - a data grid keeps a hidden Select all in every header. */
+  const isPicker = (c) =>
+    Array.from(c.querySelectorAll('input[type="checkbox"], [role="checkbox"]')).some(
+      (e) => !e.closest('[hidden], [aria-hidden="true"], .ag-hidden') && e.getClientRects().length > 0
+    );
+
+  // A name like an attribute's logical name: the column's schema name.
+  const SCHEMA = /^[a-z][a-z0-9]*_?[a-z0-9_]*$/;
+
   function getHeaders(grid) {
-    const headerCells = Array.from(grid.querySelectorAll('[role="columnheader"]'));
-    return headerCells
-      .map((c, i) => ({
-        key: c.getAttribute('data-automation-key') || c.getAttribute('data-item-key') || 'col' + i,
-        label: cleanText(c).replace(/^Sort by\s*/i, '').replace(/[▲▼]/g, '').trim()
-      }))
-      .filter((h) => !SKIP_KEYS.has(h.key));
+    const seen = new Set();
+    const out = [];
+    Array.from(grid.querySelectorAll('[role="columnheader"]')).forEach((c, i) => {
+      const key = keyOf(c, i);
+      if (SKIP_KEYS.has(key) || seen.has(key) || isPicker(c)) return;
+      const text = c.querySelector('[class*="header-cell-text"], [class*="headerText"]');
+      // The name as shown (not the column type a screen reader is told by
+      // the icon beside it), else as told to a screen reader or a tooltip.
+      const named = [visibleText(c), text && visibleText(text), c.getAttribute('aria-label'), ...Array.from(c.querySelectorAll('[title], [aria-label]'), (e) => e.getAttribute('title') || e.getAttribute('aria-label'))];
+      let label = '';
+      for (const n of named) {
+        const v = String(n || '').replace(GLYPHS, '').replace(/^Sort by\s*/i, '').replace(/[▲▼↑↓]/g, '').replace(/\s+/g, ' ').trim();
+        if (v) {
+          label = v;
+          break;
+        }
+      }
+      if (!label) label = shown(c).replace(/^Sort by\s*/i, '').replace(/[▲▼↑↓]/g, '').trim();
+      // A column with no name is the row's checkbox or its menu.
+      if (!label && !LABELS[key]) return;
+      seen.add(key);
+      // A data grid names its columns by their logical names (col-id); a list
+      // of the portal by names of its own, not shown as schema names.
+      const id = c.getAttribute('col-id') || '';
+      out.push({ key: key, label: label, schema: id === key && SCHEMA.test(id) ? id : '' });
+    });
+    return out;
   }
 
   function getRows(grid) {
     return Array.from(grid.querySelectorAll('[role="row"]')).filter((r) => r.querySelector('[role="gridcell"]'));
   }
 
-  function extractRow(row) {
-    const cells = Array.from(row.querySelectorAll('[role="gridcell"]'));
-    const obj = {};
-    cells.forEach((cell) => {
-      const key = cell.getAttribute('data-automation-key');
-      if (!key || SKIP_KEYS.has(key)) return;
-      let val = key === 'displayName' ? visibleText(cell) : cleanText(cell);
+  // The row a part belongs to, where a row is drawn in parts.
+  const rowIndex = (row) => row.getAttribute('aria-rowindex') || row.getAttribute('row-index') || '';
+
+  function extractRow(row, obj) {
+    const out = obj || {};
+    Array.from(row.querySelectorAll('[role="gridcell"]')).forEach((cell, i) => {
+      const key = keyOf(cell, i);
+      if (SKIP_KEYS.has(key)) return;
+      let val = key === 'displayName' ? visibleText(cell) : shown(cell);
       if (key === 'displayName') val = cleanDisplayName(val);
-      obj[key] = val;
+      out[key] = val;
     });
-    return obj;
+    return out;
   }
 
   async function scrapeAll(onProgress) {
@@ -147,13 +228,20 @@
     }
     try {
       for (let i = 0; i < 1000; i++) {
-        const rows = getRows(grid);
-        for (const row of rows) {
-          const data = extractRow(row);
+        // The parts of one row (a pinned and a scrolled part) put together.
+        const parts = new Map();
+        getRows(grid).forEach((row, i) => {
+          const at = rowIndex(row) || 'n' + i;
+          parts.set(at, extractRow(row, parts.get(at)));
+        });
+        for (const data of parts.values()) {
+          // Only the columns with a header, and a row with something in it.
+          const kept = {};
+          for (const h of headers) if (data[h.key] != null) kept[h.key] = data[h.key];
+          if (!Object.values(kept).some((v) => v)) continue;
           // A row is its whole content where there is no logical name - two
           // flows or tables may share a display name.
-          const key = data.uniqueName || JSON.stringify(data);
-          if (key !== '{}') captured.set(key, data);
+          captured.set(kept.uniqueName || JSON.stringify(kept), kept);
         }
         if (onProgress) onProgress(captured.size);
 
@@ -262,8 +350,14 @@
 
   // ---------- output ----------
 
+  // A column's name, with its schema name where the grid gives one.
+  const named = (h) => {
+    const label = LABELS[h.key] || h.label || h.key;
+    return h.schema && h.schema !== label ? label + ' (' + h.schema + ')' : label;
+  };
+
   function toMarkdown(headers, rows) {
-    const cols = headers.map((h) => LABELS[h.key] || h.label || h.key);
+    const cols = headers.map(named);
     const lines = [];
     lines.push('| ' + cols.join(' | ') + ' |');
     lines.push('| ' + cols.map(() => '---').join(' | ') + ' |');
@@ -274,7 +368,7 @@
   }
 
   function toCSV(headers, rows) {
-    const cols = headers.map((h) => LABELS[h.key] || h.label || h.key);
+    const cols = headers.map(named);
     const esc = (v) => {
       const s = (v || '').toString();
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -317,6 +411,183 @@
     URL.revokeObjectURL(url);
   }
 
+  // ---------- Excel ----------
+
+  /* An .xlsx of its own: one sheet, the header row bold and frozen with a
+   * filter, the columns as wide as their text (up to 60), numbers as
+   * numbers and everything else as text, exactly as the list shows it. */
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  // A ZIP with its files stored as they are - an .xlsx is one.
+  function zip(files) {
+    const enc = new TextEncoder();
+    const d = new Date();
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const day = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const body = [];
+    const dir = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name);
+      const data = enc.encode(f.text);
+      const crc = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);
+      local.setUint16(6, 0x0800, true);
+      local.setUint16(10, time, true);
+      local.setUint16(12, day, true);
+      local.setUint32(14, crc, true);
+      local.setUint32(18, data.length, true);
+      local.setUint32(22, data.length, true);
+      local.setUint16(26, name.length, true);
+      body.push(local, name, data);
+      const entry = new DataView(new ArrayBuffer(46));
+      entry.setUint32(0, 0x02014b50, true);
+      entry.setUint16(4, 20, true);
+      entry.setUint16(6, 20, true);
+      entry.setUint16(8, 0x0800, true);
+      entry.setUint16(12, time, true);
+      entry.setUint16(14, day, true);
+      entry.setUint32(16, crc, true);
+      entry.setUint32(20, data.length, true);
+      entry.setUint32(24, data.length, true);
+      entry.setUint16(28, name.length, true);
+      entry.setUint32(42, offset, true);
+      dir.push(entry, name);
+      offset += 30 + name.length + data.length;
+    }
+    const size = dir.reduce((n, part) => n + part.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, size, true);
+    end.setUint32(16, offset, true);
+    return new Blob(body.concat(dir, [end]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+
+  const xml = (v) =>
+    String(v == null ? '' : v)
+      // Characters XML cannot hold at all.
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  // A1, B1 ... Z1, AA1 ...
+  function colName(i) {
+    let s = '';
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+    return s;
+  }
+
+  // A plain number only (no leading zero, no thousands separator): an id
+  // like 00123 or a phone number stays text.
+  const NUMBER = /^-?(0|[1-9]\d{0,14})(\.\d+)?$/;
+
+  function toXlsx(headers, rows, sheet) {
+    const cols = headers.map((h) => LABELS[h.key] || h.label || h.key);
+    const width = cols.map((c) => c.length);
+    const cell = (v, r, c, style) => {
+      const s = String(v == null ? '' : v);
+      if (s.length > width[c]) width[c] = s.length;
+      const ref = colName(c) + r;
+      if (!style && NUMBER.test(s)) return '<c r="' + ref + '"><v>' + s + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + (style ? ' s="' + style + '"' : '') + '><is><t xml:space="preserve">' + xml(s.slice(0, 32767)) + '</t></is></c>';
+    };
+    // The schema names in a second header row, where the grid gives them.
+    const schema = headers.some((h) => h.schema);
+    const top = schema ? 2 : 1;
+    const lines = ['<row r="1">' + cols.map((c, i) => cell(c, 1, i, 1)).join('') + '</row>'];
+    if (schema) lines.push('<row r="2">' + headers.map((h, i) => cell(h.schema, 2, i, 2)).join('') + '</row>');
+    rows.forEach((row, n) => {
+      lines.push('<row r="' + (n + top + 1) + '">' + headers.map((h, i) => cell(row[h.key], n + top + 1, i, 0)).join('') + '</row>');
+    });
+    const last = colName(Math.max(cols.length, 1) - 1) + (rows.length + top);
+    const first = 'A' + top;
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const sheetXml =
+      head +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + top + '" topLeftCell="A' + (top + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<cols>' + width.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(60, Math.max(8, w + 2)) + '" customWidth="1"/>').join('') + '</cols>' +
+      '<sheetData>' + lines.join('') + '</sheetData>' +
+      (cols.length ? '<autoFilter ref="' + first + ':' + last + '"/>' : '') +
+      '</worksheet>';
+    const name = xml(String(sheet || 'Export').replace(/[\[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Export');
+    return zip([
+      {
+        name: '[Content_Types].xml',
+        text: head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+          '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+          '</Types>'
+      },
+      {
+        name: '_rels/.rels',
+        text: head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+          '</Relationships>'
+      },
+      {
+        name: 'xl/workbook.xml',
+        text: head + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+          '<sheets><sheet name="' + name + '" sheetId="1" r:id="rId1"/></sheets>' +
+          (cols.length ? '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'' + name.replace(/'/g, "''") + '\'!$A$' + top + ':$' + last.replace(/(\d+)$/, '$$$1') + '</definedName></definedNames>' : '') +
+          '</workbook>'
+      },
+      {
+        name: 'xl/_rels/workbook.xml.rels',
+        text: head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+          '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+          '</Relationships>'
+      },
+      {
+        name: 'xl/styles.xml',
+        text: head + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF6B7590"/><name val="Calibri"/></font></fonts>' +
+          '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+          '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+          '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+          '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+          '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+          '</styleSheet>'
+      },
+      { name: 'xl/worksheets/sheet1.xml', text: sheetXml }
+    ]);
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
   const CHECK =
     '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px">' +
     '<path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -334,6 +605,7 @@
       '    <button type="button" data-db="md">Copy as Markdown</button>' +
       '    <button type="button" data-db="csv">Copy as CSV</button>' +
       '    <button type="button" data-db="download">Download CSV</button>' +
+      '    <button type="button" data-db="xlsx">Download Excel</button>' +
       '  </div>' +
       '</div>';
     document.body.appendChild(overlay);
@@ -408,6 +680,13 @@
         statusEl.textContent = 'Downloaded ' + fileName + '.';
         flash(e.currentTarget, 'Downloaded', true);
       });
+      overlay.querySelector('[data-db="xlsx"]').addEventListener('click', (e) => {
+        const name = fileName.replace(/\.csv$/i, '') + '.xlsx';
+        downloadBlob(toXlsx(headers, rows, fileName.replace(/_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.csv$/i, '').replace(/\.csv$/i, '')), name);
+        use(true);
+        statusEl.textContent = 'Downloaded ' + name + '.';
+        flash(e.currentTarget, 'Downloaded', true);
+      });
     } catch (e) {
       statusEl.textContent = e.message;
     }
@@ -422,7 +701,7 @@
     // the canvas Studio or a flow.
     when: () => !/\/canvas(\/|$)/i.test(location.pathname),
     type: 'action',
-    hint: 'Copy this list as Markdown or CSV, or download it as CSV',
+    hint: 'Copy this list as Markdown or CSV, or download it as CSV or Excel',
     icon: ICON,
     onRun: run
   });

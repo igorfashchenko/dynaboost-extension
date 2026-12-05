@@ -370,7 +370,7 @@
       '.bd{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:var(--dbc-bg-eef2f9);color:var(--dbc-fg-56637f);font-size:11.5px;vertical-align:1px}' +
       '.bd.ok{background:var(--dbc-bg-e4f4e8);color:var(--dbc-fg-1c6b32)}' +
       '.bd.draft{background:var(--dbc-bg-fdf1d6);color:var(--dbc-fg-9a6a12);font-weight:600;cursor:help}' +
-      // A question in DynaBoost's own dialog, as the panel's (Presenting): the
+      // A question in DynaBoost's own dialog, as the panel's (Clear cache): the
       // page dimmed, a card with the golden spiral, Yes / No - Yes first, as
       // in Microsoft's dialogs.
       '.ask{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(6,14,34,.55)}' +

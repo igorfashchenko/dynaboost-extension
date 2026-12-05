@@ -644,6 +644,8 @@
       link('db-rate', RATE, STAR + '<span>Rate DynaBoost</span>');
       header.appendChild(links);
     }
+    // The Christmas look, a layer of its own (season.js).
+    if (DynaBoost.season) DynaBoost.season.tab(doc);
   };
   /* A tool that stopped with an error after opening its tab: the tab, in
    * front, says so: in place of "Copying..." (a tab with no header is only

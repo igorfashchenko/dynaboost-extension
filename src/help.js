@@ -4,6 +4,8 @@
  * &top, the first help after DynaBoost is installed or updated. The tiles'
  * names and icons come from chrome.storage.local (dynaboost.helpTiles). One
  * line per fact; a fact starting with "!" is a limit.
+ * #<tool id> - Learn more in Settings - opens at that tool and rings it in
+ * gold for a moment; a tool set in Settings has Open in Settings, back.
  */
 (function () {
   const TILES_KEY = 'dynaboost.helpTiles';
@@ -34,6 +36,27 @@
     '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="7" width="19" height="10" rx="5" stroke="#3D8BFF" stroke-width="1.6"/>' +
     '<path d="M7.5 10v4M10 10v4" stroke="#3D8BFF" stroke-width="1.6" stroke-linecap="round"/><path d="M14.5 10v4M17 10v4M14.5 12H17" stroke="#E3B04B" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const LOOK = svg('<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>');
+  // What has no tile in the panel: Settings (the gear), its keys, Find field
+  // (as find-field.js draws it), the two pointers (the old Presenting tile).
+  const GEAR_PATH =
+    'M19.4 13.4a7.6 7.6 0 0 0 0-2.8l2-1.6-2-3.4-2.4.9a7.4 7.4 0 0 0-2.4-1.4L14.2 2.6h-4l-.4 2.5a7.4 7.4 0 0 0-2.4 1.4L5 5.6 3 9l2 1.6a7.6 7.6 0 0 0 0 2.8L3 15l2 3.4 2.4-.9a7.4 7.4 0 0 0 2.4 1.4l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.4-1.4l2.4.9 2-3.4-2-1.6Z';
+  const SETTINGS_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="' + GEAR_PATH + '" stroke="#3D8BFF" stroke-width="1.6" stroke-linejoin="round"/>' +
+    '<circle cx="12" cy="12" r="3" stroke="#E3B04B" stroke-width="1.7"/></svg>';
+  const KEYS_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="6" width="19" height="12" rx="2.5" stroke="#3D8BFF" stroke-width="1.6"/>' +
+    '<path d="M6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01" stroke="#3D8BFF" stroke-width="2" stroke-linecap="round"/><path d="M8 14h8" stroke="#E3B04B" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  const FIND_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<path d="M12.5 19H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4.5" stroke="#3D8BFF" stroke-width="1.6" stroke-linecap="round"/>' +
+    '<path d="M6.5 7.5h7M6.5 11h4.5" stroke="#3D8BFF" stroke-width="1.6" stroke-linecap="round"/>' +
+    '<circle cx="16" cy="15.5" r="3.6" stroke="#E3B04B" stroke-width="1.8"/><path d="m18.7 18.2 2.6 2.6" stroke="#E3B04B" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  const PRESENT_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<rect x="3.5" y="4" width="17" height="11.5" rx="1.8" stroke="#3D8BFF" stroke-width="1.6"/>' +
+    '<path d="M12 15.5V20M8.5 20h7" stroke="#3D8BFF" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="9.8" r="2.4" fill="#E3B04B"/></svg>';
+  // Open in Settings: the gear, in the colour of its text.
+  const GEAR = svg('<path d="' + GEAR_PATH + '"/><circle cx="12" cy="12" r="3"/>');
 
   /* What's new: one entry per version released on the Chrome Web Store (as
    * major.minor, like the releases of the public repo), newest first, and
@@ -41,6 +64,19 @@
    * notice. Not looks, links, this help or the store. The last NEWS_SHOWN.
    * A long entry is items: a list under its version. */
   const NEWS = [
+    {
+      v: '2.44',
+      items: [
+        'New: <b>Copy data</b> (make.powerapps.com and model-driven apps) – rows of a table copied to another environment, each with the same id: product types, settings, templates. Every row compared first – <b>New</b>, <b>Different</b> (old → new, column by column), <b>Same</b>; tick and <b>Copy</b>: a new row made with its id, a different one given only the columns that differ, nothing deleted. The related rows they point at – by a lookup, or named inside a text as a journey names its messages and segments – listed under each row and copied too when ticked; the owner the same user or you; users, teams, business units and currencies found by their own key; <b>Undo</b>. From a table’s page, a list (its view) or a row’s form.',
+        'New: <b>Settings</b> – the gear in the panel’s header, or Options in the menu of DynaBoost’s toolbar icon: one tab with everything set once – the keys that open DynaBoost, Light, Dark or Auto, the switches for the maker portal’s pages and designers (they leave the panel for it), Find field, the Laser pointer and the Spotlight – each in one plain line with Learn more, every change applied at once.',
+        'New: <b>Alt+Shift+D</b> opens and closes the panel on any page, also while you type in a field; <kbd>Esc</kbd> closes it. Other keys, or none, in Settings.',
+        'New: <b>Find field</b> (model-driven apps, a record) – <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> or the magnifier: type a field’s label or logical name, <kbd>Enter</kbd> – its tab opens, the form scrolls to it and rings it in gold; each result says where it is and whether it is hidden or locked; a hidden one turns God mode on.',
+        '<b>Export table</b>: <b>Download Excel</b> – the list as an .xlsx, the header bold and frozen, with a filter; a table’s rows on its page come with each column’s schema name, the values without the cells’ icons and Read only marks.',
+        '<b>Ctrl+S saves</b> in the classic dashboard and form designers too – the field you are in is taken before the save.',
+        '<b>The table name under a record’s id</b> in the panel – a click copies it, as a click on the id does.',
+        'Fixes: classic dashboard and form designers opened from make.powerapps.com save more than once (a new dashboard too); <b>Keep panel position</b> no longer breaks the view designer’s icons; <b>Ctrl+S saves</b> leaves a greyed Save alone.'
+      ]
+    },
     {
       v: '2.43',
       items: [
@@ -138,6 +174,7 @@
   // entry says what changed, the film shows it.
   const FILMS = {
     '2.43': { id: 'UfgqoU8N6EA', len: '2:35', title: 'What’s new in 2.43' },
+    '2.44': { id: 'bYEYJRX7i_0', len: '4:09', title: 'What’s new in 2.44' },
     '2.42': { id: 'YfL8spDGdVI', len: '1:32', title: 'What’s new in 2.42' },
     '2.41': { id: 'KtrwCy1Ftyg', len: '0:58', title: 'What’s new in 2.41' },
     '2.40': { id: 'r074PFTNObU', len: '1:05', title: 'What’s new in 2.40' },
@@ -171,22 +208,27 @@
   const NAMES = {
     'table-export': 'Export table', 'open-all': 'Open on All', 'open-objects': 'Open on Objects', 'auto-advanced': 'Open advanced options', 'column-defaults': 'Column defaults', 'lower-schema': 'Lowercase schema names', 'copy-code': 'Copy code button', 'copy-choices': 'Copy choices button', 'ctrl-save': 'Ctrl+S saves', 'panel-scroll': 'Keep panel position', 'component-names': 'Component names', 'classic-open': 'Open in classic',
     'canvas-code': 'Edit screen code', 'canvas-check': 'App checker report', 'canvas-tree': 'Expand tree', 'flow-edit': 'Edit flow', 'flow-run-export': 'Export run',
-    'expand-all': 'Expand all steps', 'form-dump': 'Form as JSON', 'form-editor': 'Edit form', 'table-open': 'Edit table', 'view-editor': 'Edit view', 'view-columns': 'Copy view columns', 'logical-names': 'Logical names',
+    'expand-all': 'Expand all steps', 'form-dump': 'Form as JSON', 'form-editor': 'Edit form', 'table-open': 'Edit table', 'view-editor': 'Edit view', 'view-columns': 'Copy view columns', 'copy-data': 'Copy data', 'logical-names': 'Logical names',
     'record-history': 'Record history', 'last-change': 'Last change',
     'god-mode': 'God mode', 'copy-record': 'Copy record', impersonate: 'Impersonate', 'plugin-traces': 'Plugin traces', 'advanced-find': 'Advanced Find', 'any-table': 'Open any table',
     'system-jobs': 'System jobs', 'clear-cache': 'Clear cache', workflow: 'Open workflow', journey: 'Edit journey', 'ado-workitem': 'Copy work item',
     'ado-taskboard-expand': 'Expand items', 'wiki-expand': 'Expand wiki tree', 'wiki-tree': 'Copy wiki tree',
-    'blur-data': 'Blur data', presenting: 'Presenting'
+    'blur-data': 'Blur data', 'find-field': 'Find field', compare: 'Compare'
   };
 
   // kind: action | switch | switch-on (on by default) | page (this page only) | tab (this tab only) | panel
+  // | opens-tab (Settings) | set, set-on, set-keys - set in Settings (no tile): off, on by default, keys
   const KIND = {
     action: ['Action', ''],
     switch: ['Switch · remembered', 'sw'],
     'switch-on': ['Switch · on by default', 'sw'],
     page: ['Switch · this page only', 'one'],
     tab: ['Switch · this tab only', 'one'],
-    panel: ['In the panel', '']
+    panel: ['In the panel', ''],
+    'opens-tab': ['Opens a tab', ''],
+    set: ['In Settings · off by default', 'sw'],
+    'set-on': ['In Settings · on by default', 'sw'],
+    'set-keys': ['In Settings · keys', 'sw']
   };
 
   const SECTIONS = [
@@ -194,14 +236,15 @@
       id: 'start',
       name: 'Getting started',
       facts: [
-        'The toolbar icon opens and closes the panel; <kbd>Esc</kbd> closes it too.',
+        'The toolbar icon opens and closes the panel – and so do <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>, keys you can change in Settings; <kbd>Esc</kbd> closes it too.',
         'Only the tiles for the current page are listed; <b>Show all</b> in the footer shows the rest.',
+        'The <b>gear</b> in the panel’s header opens <b>Settings</b> in a tab: light or dark, your keys, Find field, the pointers for presenting, and the switches you set once and leave – Open on All, Ctrl+S saves and the like. A change applies at once, on every page and tab.',
         'A section’s name folds it, as the chevron of My shortcuts does, and it stays folded until you open it. Folded, it shows how many tiles it holds – and how many of its switches are on.',
         'The <b>✎</b> in the footer arranges the panel: drag tiles within their section, and sections by their name (or the arrow keys). My shortcuts stays on top. Each site – Dynamics 365, Power Apps, Power Automate, Azure DevOps – keeps its own order; moved to the top or the bottom, a section or tile stays there on every page of the site. <b>Reset order</b> puts the site back as it came.',
         'Beside the <b>✎</b>: the tools as <b>tiles</b> or as a <b>compact list</b> – two to a line, every row the same size, so a long page of tools fits without scrolling. One choice for every site and tab.',
         '<b>Action</b> tiles run once. <b>Switches</b> remember their state – except “this page only” and “this tab only”.',
         'The id under the header (record, table, flow, run, solution, work item…) copies on click.',
-        'Light / dark follows the browser until you pick one; a later change in the browser wins. Tabs DynaBoost opens follow the panel.',
+        'Light or dark: <b>Appearance</b> in Settings – Light, Dark, or Auto – as your browser, and dark on a dark site. Tabs DynaBoost opens follow the panel.',
         '<b>(i)</b> opens this page at the current page’s tools; <kbd>/</kbd> jumps to the search. After an update it has a gold dot: it opens What’s new.',
         '<b>Report a bug</b> and <b>Suggest an idea</b> – at the top of this page and of every DynaBoost tab – open a short form, no account needed. It comes filled with the version, the browser, the panel section and the kind of page; never an address, a name or an id. A tab that stopped with an error offers <b>Report this bug</b>.',
         'Sites: make.powerapps.com, make.powerautomate.com, *.dynamics.com, dev.azure.com, {org}.visualstudio.com.',
@@ -233,6 +276,35 @@
           ]
         },
         {
+          id: 'settings',
+          name: 'Settings',
+          kind: 'opens-tab',
+          icon: SETTINGS_ICON,
+          where: 'the gear in the panel’s header, on every site – or <b>Options</b> in the menu of DynaBoost’s toolbar icon',
+          what: 'Everything you set once, in one tab: light or dark, your keys, Find field, the pointers for presenting, and the switches that change how a site behaves for good.',
+          facts: [
+            '<b>General</b>: the keys that open DynaBoost, Appearance (Light, Dark or Auto), Keep panel position. <b>Forms</b>: Find field, Ctrl+S saves. <b>Power Apps</b>: the switches for the maker portal’s pages and designers. <b>Presenting</b>: the Laser pointer and the Spotlight.',
+            'Each setting says in a line what it does; <b>Learn more</b> opens this help at it. A change applies at once – on every page and tab, no Save, no reload.',
+            'One Settings tab: the gear brings an open one to the front. Here, <b>Open in Settings</b> on a tool goes straight to its setting.',
+            'A switch set here still acts only where its tool works – Open on All on the Tables and Apps pages, and so on.',
+            'Kept in this browser, for every site and tab.'
+          ]
+        },
+        {
+          id: 'panel-keys',
+          name: 'Open DynaBoost',
+          kind: 'set-keys',
+          icon: KEYS_ICON,
+          where: 'every page DynaBoost works on',
+          what: 'Keys that open and close the panel, as the toolbar icon does: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> out of the box. <kbd>Esc</kbd> closes it too.',
+          facts: [
+            'They work while you type in a field of the page too – keys that type there (<kbd>Shift</kbd> + <kbd>D</kbd>) are left to the field.',
+            'Other keys: <b>Edit</b> in Settings, then press two or three keys with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> – <kbd>Shift</kbd> + <kbd>D</kbd> will do (in a field it still types a D). A browser key a page may take (<kbd>Ctrl</kbd> + <kbd>F</kbd>, <kbd>Alt</kbd> + <kbd>D</kbd>) becomes DynaBoost’s on its pages, and Settings says so; keys the browser never gives a page, keys for typing (copy, paste, undo) and another DynaBoost tool’s are refused – it says why.',
+            '<b>×</b> clears them: then only the toolbar icon opens the panel.',
+            '!Not while the cursor is inside a frame of the page – a web resource, Power Apps Studio, a report: click outside it first, or use the toolbar icon.'
+          ]
+        },
+        {
           id: 'clear-cache',
           kind: 'action',
           where: 'every site DynaBoost works on – Dynamics 365, Power Apps, Power Automate, Azure DevOps',
@@ -256,7 +328,7 @@
           facts: [
             'Units: <b>S</b> seconds, <b>M</b> minutes, <b>H</b> hours, <b>D</b> days, <b>MO</b> months (30 days), <b>Y</b> years. Below 10 with one decimal, in your browser’s style – <b>1.5 MO</b> is 45 days.',
             'Hover it for the exact time, the uses since it started counting and the tools that saved the most.',
-            'Each tool adds a set time per use, once it has done its work – a tab opened, a copy made, a flow saved. Blur data, Presenting and God mode add nothing.',
+            'Each tool adds a set time per use, once it has done its work – a tab opened, a copy made, a flow saved. Blur data, the Laser pointer, the Spotlight and God mode add nothing.',
             'Kept in this browser – reloads and updates keep it; removing DynaBoost clears it.'
           ]
         }
@@ -271,8 +343,8 @@
           id: 'table-export',
           kind: 'action',
           where: 'any list in the maker portal – tables, columns, choices, solutions',
-          what: 'The whole list – copy it as Markdown or CSV, or download it as CSV.',
-          facts: ['Scrolls the list itself, so rows off screen are included.', '!Takes the biggest grid on the page, with the columns it shows.']
+          what: 'The whole list – copy it as Markdown or CSV, or download it as CSV or Excel.',
+          facts: ['Scrolls the list itself, so rows off screen are included.', '<b>Download Excel</b>: an .xlsx – the header row bold and frozen, with a filter; plain numbers as numbers, the rest as the list shows it.', 'A table’s rows on its page: each column with its <b>schema name</b> – beside its name, in Excel a second header row; the values as a person reads them, without the cell’s icons and Read only marks.', '!Takes the biggest grid on the page, with the columns it shows.']
         },
         {
           id: 'view-columns',
@@ -292,8 +364,30 @@
           ]
         },
         {
+          id: 'copy-data',
+          kind: 'action',
+          where: 'make.powerapps.com: any page of an environment – on a table, that table. A model-driven app: a list or a row’s form',
+          what: 'Rows of a table copied to another environment, each with the same id: the product types your products point at, a list of settings, a few templates – tens or hundreds of rows, compared first.',
+          facts: [
+            'Pick the environment the rows go <b>to</b> and the <b>table</b> (on a table’s page it is that one) – among all tables, or the tables of one of your solutions; opened inside a solution, that one is picked at first. <b>Rows of</b>: one of its public views, or all rows – the first 500.',
+            'From a model-driven app the environment and the table are the ones you are in: on a list, the rows of its view; on a row’s form, <b>This row</b> – ticked, with what it points at.',
+            'Every row is compared with the row of the same id there: <b>New</b>, <b>Different</b> – with the columns that differ; a click on the name shows old → new – or <b>Same</b>.',
+            'Tick rows and <b>Copy</b> – it asks once, naming the environment. A new row is made with its id; a different one gets only the columns that differ. Nothing is deleted.',
+            '<b>Related rows</b>, under each ticked row: what it points at, each where it stands – <b>in</b> the other environment already, or <b>not in</b> it. Tick one to copy it too, with the same id – what it points at comes up under it in turn – or <b>Copy all of them too</b>; unticked, the lookup stays empty.',
+            'A row that is there under <b>another id</b> – made there by hand or by the system, with the same key (its unique name) – is not made again: a lookup is set to the row that is there.',
+            '<b>Owner</b>: the same user there (found by Entra ID or user name), or <b>me</b>. Where that user may not read the table there, or is not there, the row is yours – and says so. The list shows each row’s status, owner and when it was last modified; each filters it, and the name filter takes the rows that contain the words or the ones that do not.',
+            'Also the rows <b>named inside a text</b>: a journey names its messages and segments in its definition, not in lookups. A row says how many ids its texts hold; ticked, they are looked up at once in the tables such ids are known to lead to – a journey’s emails, text messages, segments – and the ones the text speaks of. The first time a table’s texts are looked into, the publisher’s other tables are searched too, by itself – it takes a while, the list stays usable, <b>Stop searching</b> ends it; the tables found are remembered, so later the quick look is enough. What is left then – a journey’s steps have ids too – is counted as not recognised, with <b>Search every table</b> for it.',
+            'A click on a row’s name shows what a copy changes, column by column, and its related rows with the users and teams among them.',
+            '<b>Copy status</b>: on, a row gets its status too. Off – as it starts for Customer Insights – Journeys tables – a new row begins in its first status, a draft to be published there.',
+            'A lookup is kept when its row is there with the same id. Users, teams, business units and currencies are found by their own key – a user by Entra ID or user name, a team or business unit by name, a currency by its code.',
+            '<b>Undo</b> takes the last copy back: the rows it made are deleted, the ones it changed put back.',
+            '!Not copied: file and image columns, activity parties (To, From), calculated and rollup columns, who created or modified a row and when. A column the other environment lacks is left out and named.',
+            '!Writes with your own rights; the other environment’s plug-ins and flows run as for any save. Each environment is read and written in a tab of it, with your sign-in: the one you are in, or one opened in the background and closed as soon as it is done. Nothing of the rows is kept in the browser – only the names of the tables a table’s texts were found to name.'
+          ]
+        },
+        {
           id: 'open-all',
-          kind: 'switch-on',
+          kind: 'set-on',
           where: 'the Tables and Apps pages',
           what: 'Tables opens on <b>All</b> instead of “Recommended”, Apps on <b>All</b> instead of “My apps”.',
           facts: [
@@ -304,75 +398,77 @@
         },
         {
           id: 'open-objects',
-          kind: 'switch',
+          kind: 'set',
           where: 'a solution',
           what: 'A solution opens on <b>Objects</b> instead of its Overview.',
           facts: [
             'Once as you come into a solution: Overview picked afterwards stays, until you leave the solution and come into one again. A link straight to Objects or History is left as it is.',
             'Clicks only the “Objects” in the solution’s own pane, next to Overview and History.',
-            '!Off by default. UI languages: EN, PL, DE, FR, ES, IT, NL – in others it does nothing.'
+            '!UI languages: EN, PL, DE, FR, ES, IT, NL – in others it does nothing.'
           ]
         },
         {
           id: 'auto-advanced',
-          kind: 'switch-on',
+          kind: 'set-on',
           where: 'the New / Edit table and New / Edit column panels',
           what: 'Opens “Advanced options” in these panels, so what is behind it – the schema name among it – is in view straight away.',
           facts: ['Close it yourself and it stays closed.', '!UI languages: EN, PL, DE, FR, ES, IT, NL.']
         },
         {
           id: 'column-defaults',
-          kind: 'switch-on',
+          kind: 'set-on',
           where: 'the New column panel',
           what: 'A new column starts the way your project wants it: <b>Allow form fill assistance</b> cleared.',
           facts: ['Never in Edit column - a saved column stays as it is.', 'A checkbox you click yourself stays as you set it.', 'At Save the panel is made to take the box as it shows it – a cleared box is saved cleared, even if the panel took its default back meanwhile.', '!The checkbox is found by its English label.']
         },
         {
           id: 'copy-code',
-          kind: 'switch',
+          kind: 'set',
           where: 'the Edit web resource panel',
           what: 'While on, a button the maker portal lacks: <b>Copy code</b> just over the Code box of a web resource – the whole code on the clipboard in one click.',
           facts: [
             'It looks and answers the pointer as the panel’s own Save does – the same size and colours, greyed with Save while the panel saves – and stays with its field whatever the zoom or the width of the panel.',
-            '!Off by default. UI languages: EN, PL, DE, FR, ES, IT, NL.'
+            '!UI languages: EN, PL, DE, FR, ES, IT, NL.'
           ]
         },
         {
           id: 'copy-choices',
-          kind: 'switch',
+          kind: 'set',
           where: 'the panel of a choice or a choice column',
           what: 'While on, a button the maker portal lacks: <b>Copy choices</b> on the line of the word Choices, at its right end before Sort – the options as a table on the clipboard.',
           facts: [
             'The table is number, label, value (as it is: 122280000) – it pastes into Excel as three columns, and into a mail or a chat as a table.',
             'It looks and answers the pointer as the panel’s own Save does – greyed with it while the panel saves – and stays on its line whatever the zoom or the width of the panel.',
-            '!Off by default. UI languages: EN, PL, DE, FR, ES, IT, NL.'
+            '!UI languages: EN, PL, DE, FR, ES, IT, NL.'
           ]
         },
         {
           id: 'lower-schema',
-          kind: 'switch',
+          kind: 'set',
           where: 'the New table, New column and New choice panels',
           what: 'While on, the <b>Schema name</b> (in New choice: <b>Name</b>) stays in lower case as you type the display name: <code>new_myfield</code>, not <code>new_MyField</code>.',
           facts: [
             'A schema name you type in yourself is lowered too.',
             'Never on an existing table, column or choice – its name can no longer be changed.',
-            '!Off by default. UI languages: EN, PL, DE, FR, ES, IT, NL.'
+            '!UI languages: EN, PL, DE, FR, ES, IT, NL.'
           ]
         },
         {
           id: 'ctrl-save',
-          kind: 'switch',
-          where: 'make.powerapps.com',
+          kind: 'set',
+          where: 'make.powerapps.com, and the classic dashboard and form designers',
           what: '<b>Ctrl+S</b> presses <b>Save</b> in the panel you have open – Edit column, New table, a choice – instead of the browser’s “Save as”.',
           facts: [
             'While on, Ctrl+S never opens the browser’s “Save as” in the maker portal. Several panels open: the one on top is saved. No panel with a Save: nothing happens.',
-            'A Save still greyed (nothing changed yet) is not pressed – a short message says so.',
-            '!Off by default. UI languages: EN, PL, DE, FR, ES, IT, NL.'
+            'A Save still greyed (nothing changed yet) is not pressed – quietly, no message.',
+            'In the <b>classic dashboard and form designers</b> (Dynamics 365): Ctrl+S from anywhere in the designer – a component’s properties too – presses Save in its ribbon. The field you are in is left first, so its new value is taken before the save: a Save that came too early saved the old value, or nothing.',
+            'A classic designer opened from make.powerapps.com (Switch to classic) saved once and then no more – with the mouse too: after a save it asked the maker’s tab, another site, for a callback, the browser refused and its save stopped. DynaBoost answers that callback on this site instead, and every Save goes through – whether Ctrl+S saves is on or not. A new dashboard is opened in the designer on what its first Save made, so the next Save changes it rather than making another.',
+            '!UI languages: EN, PL, DE, FR, ES, IT, NL.'
           ]
         },
         {
           id: 'panel-scroll',
-          kind: 'switch-on',
+          kind: 'set-on',
           where: 'make.powerapps.com',
           what: 'A panel – New or Edit column, table, choice – stays where you were when you come back to the tab from another tab, window or app, instead of jumping to its top.',
           facts: [
@@ -382,14 +478,13 @@
         },
         {
           id: 'component-names',
-          kind: 'switch',
+          kind: 'set',
           where: 'the form designer',
           what: 'While on, the <b>Name</b> of a new tab, section, subgrid or other component follows its <b>Label</b> each time you type or paste it – new components and ones made before: three letters for what it is, then the label in lower case with <code>_</code> for spaces – <code>sec_report_parameters</code>, <code>tab_general</code>.',
           facts: [
             'Tab <code>tab</code>, section <code>sec</code>, subgrid <code>sub</code>, quick view <code>qvw</code>, web resource <code>wrs</code>, iframe <code>ifr</code>, timeline <code>tml</code>, spacer <code>spc</code>, canvas app <code>cvs</code>; a read-only or editable grid is a subgrid; any other component with a Name of its own gets three letters from the line under its pane’s title (Knowledge search: <code>kse</code>). A field keeps its column’s name.',
             'Typing in the Name field stops it for that component until the designer is opened again or the Name is emptied. Works in the designer’s frames too.',
-            '!A component made before gets a new name too – a script that uses its old name (<code>tabs.get(…)</code>, <code>sections.get(…)</code>) must follow.',
-            '!Off by default.'
+            '!A component made before gets a new name too – a script that uses its old name (<code>tabs.get(…)</code>, <code>sections.get(…)</code>) must follow.'
           ]
         },
         {
@@ -591,6 +686,22 @@
           ]
         },
         {
+          id: 'find-field',
+          name: 'Find field',
+          kind: 'set-on',
+          icon: FIND_ICON,
+          where: 'a record form',
+          what: 'Type a field’s label or logical name and jump straight to it: its tab opens, the form scrolls to it and rings it in gold. The box stays open for the next field – the ring stays till you pick another or close the box (<kbd>Esc</kbd> or its <b>×</b>), and then the cursor goes into the field. A hidden field turns <b>God mode</b> on – its gold frame shows the form opened up, and the <b>×</b> on it puts the form back as it was before you searched.',
+          facts: [
+            'Open it with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, the magnifier in the panel’s record bar, or the magnifier at the right edge of the form.',
+            'It finds a field by its label or its logical name, with or without the publisher’s prefix: exact matches first, then those that start with what you typed, then the rest. Each shows where it is – Tab › Section, the header or the business process – and whether it is hidden or locked.',
+            '<kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Enter</kbd> goes there, <kbd>Esc</kbd> closes.',
+            'In Settings: switch it off, change or clear its keys, and choose which magnifiers show.',
+            '!Only the fields on this form – a column the form does not have is not listed.',
+            '!What it shows stays shown only until the form is loaded again; nothing is saved.'
+          ]
+        },
+        {
           id: 'logical-names',
           kind: 'switch',
           where: 'record forms',
@@ -669,8 +780,7 @@
             '<b>By plugin</b>: runs, errors, average and slowest time per plug-in, message, table and mode – a click lists its executions. <b>JSON</b>: every listed execution with its steps and traces.',
             '<b>Copy</b> takes what the view shows (a table, or the JSON); <b>Copy all</b> and the disk the whole JSON; <b>Copy for ticket</b> one execution as Markdown – the error, every step, the traces. <kbd>/</kbd> goes to the text, <kbd>↑</kbd> <kbd>↓</kbd> walk the list.',
             'The list reads 100 entries at a time, without the trace text; the text is read for the execution you open. Nothing is read in the background.',
-            '!The header says what the environment keeps – Off, Exceptions (only failed runs) or All – and changes it for the whole environment, after a question (a System Administrator can). Dataverse deletes traces after 24 hours by default.',
-            '!<b>Preview</b>: still being tried – tell us what you think with Suggest an idea.'
+            '!The header says what the environment keeps – Off, Exceptions (only failed runs) or All – and changes it for the whole environment, after a question (a System Administrator can). Dataverse deletes traces after 24 hours by default.'
           ]
         },
         {
@@ -783,13 +893,15 @@
         },
         {
           id: 'presenting',
-          kind: 'action',
+          name: 'Laser pointer and Spotlight',
+          kind: 'set',
+          icon: PRESENT_ICON,
           where: 'any page',
-          what: 'A window with two pointers – each with a switch and its own keys: while the switch is on, the keys show or hide it on any page.',
+          what: 'Two pointers for demos and screen sharing, switched on in Settings › Presenting – each with its own keys: while it is on, its keys show or hide the pointer on any page.',
           facts: [
-            '<b>Laser pointer</b>: a red dot instead of the pointer, with a short trail and a ring on each click. Clicks and typing work as usual.',
-            '<b>Spotlight</b>: the page dims around a circle on the pointer, closing in on it like a lens. <kbd>Alt</kbd> + wheel or the slider: its size. Hold <kbd>Shift</kbd> on its own: a frame around the field or section under the pointer. <kbd>Esc</kbd> ends it.',
-            'Keys: the pencil, then two or three keys with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd>. Start with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> / <kbd>S</kbd>.',
+            '<b>Laser pointer</b>: a red dot instead of the pointer, with a short trail and a ring on each click. Clicks and typing work as usual. Keys: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> out of the box.',
+            '<b>Spotlight</b>: the page dims around a circle on the pointer, closing in on it like a lens. Its size: <kbd>Alt</kbd> + wheel, or the slider in Settings. Hold <kbd>Shift</kbd> on its own: a frame around the field or section under the pointer. <kbd>Esc</kbd> ends it. Keys: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> out of the box.',
+            'Other keys: <b>Edit</b> in Settings, then two or three keys with <kbd>Ctrl</kbd>, <kbd>Alt</kbd> or <kbd>Shift</kbd> (<kbd>Shift</kbd> + <kbd>D</kbd> will do).',
             'Drawn in the page, so a shared screen shows them.',
             '!Not inside a frame from another site (a Power BI report, Power Apps Studio’s canvas): the pointer and the keys are not seen there.'
           ]
@@ -801,10 +913,10 @@
       name: 'Privacy & permissions',
       facts: [
         'No server, analytics or tracking; requests go only to the Microsoft service you have open, with your sign-in.',
-        'Writes only on your click – a flow, a draft workflow or journey, code applied in Studio, the views you change in Copy view columns, the plug-in trace log setting in Plugin traces. Impersonate adds one header to one tab.',
+        'Writes only on your click – a flow, a draft workflow or journey, code applied in Studio, the views you change in Copy view columns, the plug-in trace log setting in Plugin traces, the rows you copy with Copy data (in the environment you copy to, with your rights). Impersonate adds one header to one tab.',
         'Report a bug and Suggest an idea open a form on Tally (tally.so) – only on your click, and only what you write is sent, with the version, browser, panel section, tool and kind of page.',
         'The films open on YouTube – only on your click; their pictures in What’s new and in the tour are part of DynaBoost, so nothing is asked of YouTube before.',
-        'Stored in the browser: switch states, light / dark, tiles or list, the panel’s order, org addresses, My shortcuts (Chrome sync), flow, journey and view backups, Impersonate favorites and recent users, and a count of tools used - for the rating hint on the heart.',
+        'Stored in the browser: switch states, light / dark, the keys you set (the panel, Find field, the pointers) and Find field’s options, tiles or list, the panel’s order, org addresses, My shortcuts (Chrome sync), flow, journey and view backups, Impersonate favorites and recent users, and a count of tools used - for the rating hint on the heart.',
         'The clipboard is read only by the screen code editor.',
         'Permissions: storage, scripting, clipboard, offscreen, declarativeNetRequestWithHostAccess (Impersonate).'
       ]
@@ -931,6 +1043,21 @@
     '.kind.sw{background:var(--dbc-bg-e9f1ff);color:var(--dbc-fg-1e4fb8)}' +
     '.kind.one{background:var(--dbc-bg-fdf1d6);color:var(--dbc-fg-7a5410)}' +
     '.kind.here{background:var(--dbc-bg-e4f4e8);color:var(--dbc-fg-1c6b32)}' +
+    // Preview, as Settings marks it: a quiet outline.
+    '.kind.pv{padding:0 7px;border:1px solid var(--dbc-bd-97a5c6);border-radius:4px;background:none;font-weight:400;line-height:17px}' +
+    // Open in Settings: a quiet pill at the right end of the title's line.
+    '.toset{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px 0 10px;border:1px solid var(--dbc-bd-dde3f0);border-radius:14px;background:var(--dbc-bg-fff);color:var(--dbc-fg-1e4fb8);font:600 12.5px "Segoe UI",system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:border-color .15s,box-shadow .15s}' +
+    '.toset svg{width:15px;height:15px;color:var(--dbc-fg-1e6bff);transition:transform .4s ease}' +
+    '.toset:hover{border-color:var(--dbc-bd-1e6bff);box-shadow:0 2px 8px rgba(16,34,78,.08)}' +
+    '.toset:hover svg{transform:rotate(60deg)}' +
+    '.toset:focus-visible{outline:2px solid var(--dbc-bd-1e6bff);outline-offset:2px}' +
+    'html.db-dark .toset:hover{box-shadow:0 2px 10px rgba(0,0,0,.4)}' +
+    '@media (prefers-reduced-motion:reduce){.toset svg{transition:none}}' +
+    // #<tool> in the address (Learn more in Settings): ringed in gold for a
+    // moment, as Settings rings a setting.
+    '.tool.lit,section.lit>ul.facts{animation:db-lit 2.6s ease-out}' +
+    '@keyframes db-lit{0%,55%{border-color:var(--dbc-bd-e3b04b);box-shadow:0 0 0 2px var(--dbc-bd-e3b04b);background:var(--dbc-bg-fff8e8)}}' +
+    '@media (prefers-reduced-motion:reduce){.tool.lit,section.lit>ul.facts{animation-timing-function:steps(1,end)}}' +
     '.where{margin:6px 0 0;font-size:13px;color:var(--dbc-fg-56637f)}' +
     '.where b{color:var(--dbc-fg-10224e);font-weight:600}' +
     '.what{margin:6px 0 0}' +
@@ -1020,7 +1147,15 @@
           '<article class="tool' + (here.has(t.id) ? ' here' : '') + '" id="' + t.id + '">' +
           '<div class="th"><span class="ic">' + iconOf(t) + '</span><h3>' + esc(nameOf(t)) + '</h3>' +
           '<span class="kind ' + k[1] + '">' + k[0] + '</span>' +
-          (here.has(t.id) ? '<span class="kind here">On this page</span>' : '') + '</div>' +
+          (t.preview ? '<span class="kind pv" title="A new tool - tell us how it works for you">Preview</span>' : '') +
+          (here.has(t.id) ? '<span class="kind here">On this page</span>' : '') +
+          // Set in Settings: there in one click, at its setting.
+          (/^set/.test(t.kind)
+            ? '<button type="button" class="toset" data-set="' + t.id + '" title="DynaBoost settings, at ' + esc(nameOf(t)) + '">' + GEAR + 'Open in Settings</button>'
+            : t.id === 'settings'
+              ? '<button type="button" class="toset" data-set="" title="DynaBoost settings">' + GEAR + 'Open Settings</button>'
+              : '') +
+          '</div>' +
           '<div class="where"><b>Where:</b> ' + t.where + '</div>' +
           '<div class="what">' + t.what + '</div>' +
           factsHtml(t.facts) +
@@ -1185,7 +1320,43 @@
     const hash = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     const to = params.has('news') ? document.getElementById('news') : site ? document.getElementById(site.section) : hash;
     if (to) to.scrollIntoView();
+    if (to && to === hash) ring(to);
     spy();
+
+    // Learn more again, from Settings into this tab: there, ringed again.
+    addEventListener('hashchange', () => {
+      const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (!el) return;
+      if (el.classList.contains('hide')) {
+        q.value = '';
+        q.dispatchEvent(new Event('input'));
+      }
+      el.scrollIntoView();
+      ring(el);
+    });
+
+    // Open in Settings: the Settings tab (one), at this tool's setting.
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.toset');
+      if (!b) return;
+      try {
+        const msg = { type: 'DB_OPEN_SETTINGS', dark: document.documentElement.classList.contains('db-dark') };
+        if (b.dataset.set) msg.at = b.dataset.set;
+        chrome.runtime.sendMessage(msg).catch(() => {});
+      } catch (err) {
+        /* the extension was reloaded - this page with it */
+      }
+    });
+  }
+
+  // A tool or a section the address points at: a gold ring for a moment -
+  // one at a time.
+  function ring(el) {
+    if (!el.matches('.tool, section')) return;
+    document.querySelectorAll('.lit').forEach((x) => x.classList.remove('lit'));
+    void el.offsetWidth;
+    el.classList.add('lit');
+    el.addEventListener('animationend', () => el.classList.remove('lit'), { once: true });
   }
 
   chrome.storage.local.get(TILES_KEY, (d) => {

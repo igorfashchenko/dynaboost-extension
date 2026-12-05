@@ -6,14 +6,15 @@
  *   the timeline, the record's title. Hold Alt to read the one under the
  *   pointer. Stays on across pages and reloads until switched off.
  *
- * The Presenting tile opens a window with the two pointers:
+ * The two pointers have no tile: they are set in Settings (src/settings.js,
+ * section Presenting) - each a switch and its own keys; while the switch is
+ * on, the keys turn the tool on and off on any page:
  * Laser pointer - a red dot instead of the pointer, with a short trail and a
  *   ring on each click. This page only.
  * Spotlight - the page dims around a circle that follows the pointer, closing
  *   in on it like a lens; Alt + wheel sizes it, Shift frames the field or
  *   section under the pointer, Esc ends it. This page only.
- * Each has a switch and its own keys (two or three, set with the pencil):
- * while the switch is on, the keys turn the tool on and off on any page.
+ * Settings writes dynaboost.present; a change there is taken here at once.
  *
  * Drawn in the page itself, so a shared screen shows them too; inside a
  * frame from another site the pointer and the keys are not seen. */
@@ -24,16 +25,6 @@
     '<rect x="3.5" y="5" width="17" height="14" rx="2.5" stroke="#3D8BFF" stroke-width="1.6"/>' +
     '<path d="M7 10h4M7 14h6" stroke="#3D8BFF" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>' +
     '<path d="M15 10h2" stroke="#E3B04B" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  const ICON_LASER =
-    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-    '<path d="M4 20 13 11" stroke="#3D8BFF" stroke-width="1.8" stroke-linecap="round"/>' +
-    '<circle cx="16.5" cy="7.5" r="2.6" fill="#E3B04B"/>' +
-    '<path d="M16.5 2.5v1.4M21.5 7.5h-1.4M20 4l-1 1" stroke="#E3B04B" stroke-width="1.5" stroke-linecap="round"/></svg>';
-  const ICON_SPOT =
-    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-    '<rect x="3" y="3" width="18" height="18" rx="3" fill="#3D8BFF" opacity=".18"/>' +
-    '<circle cx="12" cy="12" r="5" fill="#fff" stroke="#E3B04B" stroke-width="1.6"/>' +
-    '<rect x="3" y="3" width="18" height="18" rx="3" stroke="#3D8BFF" stroke-width="1.6"/></svg>';
 
   // Above the page; under the panel (2147483000), so the panel stays usable.
   const Z_SHADE = 2147482900;
@@ -419,15 +410,18 @@
   // ---------- settings ----------
 
   /* cfg: per tool, whether its keys work (on) and which keys; Spotlight's
-   * size. Keys are written as event codes: "Alt+Shift+KeyL". */
+   * size. Set in Settings; keys are written as src/keys.js writes them, as
+   * event codes: "Alt+Shift+KeyL". */
   const KEY = 'dynaboost.present';
+  const KEYS = window.DynaBoostKeys || null;
   const DEFAULTS = {
-    laser: { on: false, keys: 'Alt+Shift+KeyL' },
-    spot: { on: false, keys: 'Alt+Shift+KeyS', r: 150 }
+    laser: { on: false, keys: KEYS ? KEYS.DEFAULTS.laser : 'Alt+Shift+KeyL' },
+    spot: { on: false, keys: KEYS ? KEYS.DEFAULTS.spot : 'Alt+Shift+KeyS', r: 150 }
   };
+  // The tip of the message as a tool comes on: how to work it and end it.
   const TOOLS = [
-    { id: 'laser', name: 'Laser pointer', what: 'A red laser dot instead of the pointer', icon: ICON_LASER, tip: '' },
-    { id: 'spot', name: 'Spotlight', what: 'Dims the page around the pointer', icon: ICON_SPOT, tip: 'Alt + wheel: size · Shift: frame a field · Esc: off' }
+    { id: 'laser', name: 'Laser pointer', tip: () => (KEYS ? KEYS.text(cfg.laser.keys) + ' turns it off.' : '') },
+    { id: 'spot', name: 'Spotlight', tip: () => 'Esc ends it · Alt + wheel: size · Shift: frame a field' }
   ];
   const clone = (o) => JSON.parse(JSON.stringify(o));
   let cfg = clone(DEFAULTS);
@@ -446,6 +440,7 @@
     return c;
   }
 
+  // Alt + wheel's size, so Settings and the next page have it.
   function save() {
     try {
       chrome.storage.local.set({ [KEY]: cfg });
@@ -460,12 +455,29 @@
     if (live.spot && !cfg.spot.on) setLive('spot', false);
     r = cfg.spot.r;
     place();
-    const armed = cfg.laser.on || cfg.spot.on;
-    removeEventListener('keydown', onKeys, true);
-    if (armed) addEventListener('keydown', onKeys, true);
-    // Where the pointer is, so the spotlight closes in on it there.
-    removeEventListener('mousemove', track, true);
+    disarm();
+    if (!cfg.laser.on && !cfg.spot.on) return;
+    arm();
+    rearm = setInterval(arm, 1000);
+  }
+
+  /* The keys heard while a pointer's switch is on - and, for the spotlight,
+   * where the pointer is, so it closes in on it there. Put on again each
+   * second: Dynamics 365 writes its page anew as it starts (document.open),
+   * which takes every listener off the window; the same function again is
+   * still one. Cut off from the extension (an update): off for good. */
+  let rearm = 0;
+  function arm() {
+    if (DynaBoost.alive && !DynaBoost.alive()) return disarm();
+    addEventListener('keydown', onKeys, true);
     if (cfg.spot.on) addEventListener('mousemove', track, { capture: true, passive: true });
+  }
+
+  function disarm() {
+    clearInterval(rearm);
+    rearm = 0;
+    removeEventListener('keydown', onKeys, true);
+    removeEventListener('mousemove', track, true);
   }
 
   function track(e) {
@@ -483,178 +495,21 @@
     const t = TOOLS.find((x) => x.id === id);
     setLive(id, !live[id]);
     const on = live[id];
-    DynaBoost.toast(t.name + (on ? ' on' : ' off'), on ? t.tip : '');
+    DynaBoost.toast(t.name + (on ? ' on' : ' off'), on ? t.tip() : '');
   }
 
   // ---------- keys ----------
 
-  // "Alt+Shift+KeyD" for the keys held; null while only modifiers are down.
-  function comboOf(e) {
-    const parts = [];
-    if (e.ctrlKey) parts.push('Ctrl');
-    if (e.altKey) parts.push('Alt');
-    if (e.shiftKey) parts.push('Shift');
-    if (e.metaKey) parts.push('Meta');
-    if (/^(Control|Alt|AltGraph|Shift|Meta|OS)$/.test(e.key) || !e.code) return { mods: parts, combo: null };
-    return { mods: parts, combo: parts.concat(e.code).join('+') };
-  }
-
-  const keyName = (k) =>
-    k.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ').replace(/^Arrow/, '').replace('Backquote', '`').replace('Minus', '-').replace('Equal', '=').replace('Meta', 'Win');
-  const keysHtml = (combo) => combo.split('+').map((k) => '<kbd>' + keyName(k) + '</kbd>').join('<i>+</i>');
-  const keysText = (combo) => combo.split('+').map(keyName).join(' + ');
-
-  // What the browser or the keyboard keeps for itself.
-  const TAKEN = ['Ctrl+KeyA', 'Ctrl+KeyC', 'Ctrl+KeyF', 'Ctrl+KeyL', 'Ctrl+KeyN', 'Ctrl+KeyP', 'Ctrl+KeyR', 'Ctrl+KeyS', 'Ctrl+KeyT', 'Ctrl+KeyV', 'Ctrl+KeyW', 'Ctrl+KeyX', 'Ctrl+KeyY', 'Ctrl+KeyZ',
-    'Ctrl+Shift+KeyN', 'Ctrl+Shift+KeyT', 'Ctrl+Shift+KeyW', 'Ctrl+Shift+KeyI', 'Ctrl+Shift+KeyJ', 'Alt+Shift+KeyB', 'Alt+Shift+KeyI', 'Alt+Shift+KeyT', 'Alt+F4', 'Ctrl+F4', 'Alt+Tab'];
-
-  function whyNot(combo, mods, id) {
-    if (!mods.length) return 'Add Ctrl, Alt or Shift to the key.';
-    if (combo.split('+').length > 3) return 'Three keys at most.';
-    if (mods.length === 1 && mods[0] === 'Shift') return 'Shift and a key only types a capital letter – add Ctrl or Alt.';
-    if (/^Ctrl\+Alt\+Key/.test(combo)) return 'Ctrl + Alt types letters on some keyboards (AltGr) – pick another.';
-    if (TAKEN.indexOf(combo) >= 0) return keysText(combo) + ' is taken by the browser.';
-    const other = TOOLS.find((t) => t.id !== id && cfg[t.id].keys === combo);
-    if (other) return keysText(combo) + ' is already ' + other.name + '.';
-    return '';
-  }
-
+  // A tool's keys, while its switch in Settings is on.
   function onKeys(e) {
-    if (e.repeat || recording) return;
-    const { combo } = comboOf(e);
+    if (e.repeat || !KEYS) return;
+    const { combo } = KEYS.comboOf(e);
     if (!combo) return;
     const t = TOOLS.find((x) => cfg[x.id].on && cfg[x.id].keys === combo);
-    if (!t) return;
+    if (!t || (KEYS.leaveTo && KEYS.leaveTo(e, combo))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     toggleTool(t.id);
-  }
-
-  // ---------- the window ----------
-
-  const PENCIL =
-    '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-    '<path d="M4 20h4L19 9l-4-4L4 16z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="1.7"/></svg>';
-  let recording = null; // the tool whose keys are being set
-  let closeWin = null;
-
-  function openWindow() {
-    if (closeWin) return;
-    DynaBoost.closePanel();
-    const overlay = document.createElement('div');
-    overlay.className = 'db-overlay' + (DynaBoost.isDark() ? ' db-dark' : '');
-    overlay.innerHTML =
-      '<div class="db-dialog db-pr" role="dialog" aria-label="Presenting">' +
-      '<div class="db-dialog-head"><span>Presenting</span><button type="button" data-pr="close" aria-label="Close">✕</button></div>' +
-      '<div class="db-pr-lead">Switch a pointer on, then press its keys on any page to show or hide it.</div>' +
-      TOOLS.map(
-        (t) =>
-          '<div class="db-pr-tool" data-tool="' + t.id + '">' +
-          '<div class="db-pr-row"><span class="db-pr-ic">' + t.icon + '</span>' +
-          '<span class="db-pr-name"><b>' + t.name + '</b><span>' + t.what + '</span></span>' +
-          '<button type="button" class="db-pr-switch" role="switch" data-pr="switch" aria-label="' + t.name + '"></button></div>' +
-          '<div class="db-pr-keys"><span class="db-pr-label">Keys</span><span class="db-pr-combo" data-pr="combo"></span>' +
-          '<button type="button" class="db-pr-edit" data-pr="edit" title="Set your own keys" aria-label="Set the keys of ' + t.name + '">' + PENCIL + '</button>' +
-          '<span class="db-pr-live" data-pr="live"></span></div>' +
-          (t.id === 'spot'
-            ? '<label class="db-pr-size"><span class="db-pr-label">Size</span><input type="range" data-pr="size" min="' + R_MIN + '" max="' + R_MAX + '" step="10"></label>'
-            : '') +
-          '<div class="db-pr-note" data-pr="note"></div>' +
-          '</div>'
-      ).join('') +
-      '<div class="db-pr-foot">Two or three keys, with Ctrl, Alt or Shift · Esc ends the spotlight</div>' +
-      '</div>';
-    document.body.appendChild(overlay);
-    const box = (id) => overlay.querySelector('[data-tool="' + id + '"]');
-    const part = (id, k) => box(id).querySelector('[data-pr="' + k + '"]');
-
-    function draw() {
-      for (const t of TOOLS) {
-        const c = cfg[t.id];
-        box(t.id).classList.toggle('db-pr-off', !c.on);
-        part(t.id, 'switch').setAttribute('aria-checked', String(c.on));
-        if (recording !== t.id) part(t.id, 'combo').innerHTML = keysHtml(c.keys);
-        part(t.id, 'live').textContent = c.on && live[t.id] ? 'on now' : '';
-      }
-      const size = overlay.querySelector('[data-pr="size"]');
-      if (size) size.value = cfg.spot.r;
-    }
-
-    function stopRecording() {
-      if (!recording) return;
-      box(recording).classList.remove('db-pr-rec');
-      recording = null;
-      draw();
-    }
-
-    function onKey(e) {
-      if (recording) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const id = recording;
-        if (e.key === 'Escape') {
-          part(id, 'note').textContent = '';
-          return stopRecording();
-        }
-        const { mods, combo } = comboOf(e);
-        if (!combo) {
-          part(id, 'combo').innerHTML = mods.length ? keysHtml(mods.join('+')) + '<i>+</i><em>…</em>' : '<em>Press the keys…</em>';
-          return;
-        }
-        const why = whyNot(combo, mods, id);
-        part(id, 'note').textContent = why;
-        if (why) return;
-        cfg[id].keys = combo;
-        cfg[id].on = true;
-        save();
-        apply();
-        stopRecording();
-        return;
-      }
-      if (e.key === 'Escape') close();
-    }
-
-    function close() {
-      stopRecording();
-      overlay.remove();
-      document.removeEventListener('keydown', onKey, true);
-      closeWin = null;
-    }
-    closeWin = close;
-
-    document.addEventListener('keydown', onKey, true);
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) return close();
-      const b = e.target.closest('[data-pr]');
-      if (!b) return;
-      const tool = b.closest('[data-tool]');
-      const id = tool && tool.getAttribute('data-tool');
-      const what = b.getAttribute('data-pr');
-      if (what === 'close') return close();
-      if (what === 'switch') {
-        stopRecording();
-        cfg[id].on = !cfg[id].on;
-        save();
-        apply();
-        draw();
-      }
-      if (what === 'edit') {
-        const again = recording === id;
-        stopRecording();
-        if (again) return;
-        recording = id;
-        tool.classList.add('db-pr-rec');
-        part(id, 'note').textContent = '';
-        part(id, 'combo').innerHTML = '<em>Press the keys…</em>';
-      }
-    });
-    overlay.querySelector('[data-pr="size"]').addEventListener('input', (e) => {
-      cfg.spot.r = Number(e.target.value);
-      save();
-      apply();
-    });
-    draw();
-    overlay.querySelector('[data-pr="switch"]').focus();
   }
 
   // ---------- start ----------
@@ -667,7 +522,7 @@
       cfg = read(d && d[KEY]);
       apply();
     });
-    // Switched in another tab: the same here.
+    // Set in Settings, or sized in another tab: the same here at once.
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== 'local' || !ch[KEY]) return;
       cfg = read(ch[KEY].newValue);
@@ -686,19 +541,5 @@
     defaultOn: false,
     onEnable: blur.on,
     onDisable: blur.off
-  });
-
-  DynaBoost.register({
-    id: 'presenting',
-    name: 'Presenting',
-    group: 'Presenting',
-    type: 'action',
-    hint: 'Laser pointer and spotlight – with your keys',
-    icon:
-      '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-      '<rect x="3.5" y="4" width="17" height="11.5" rx="1.8" stroke="#3D8BFF" stroke-width="1.6"/>' +
-      '<path d="M12 15.5V20M8.5 20h7" stroke="#3D8BFF" stroke-width="1.6" stroke-linecap="round"/>' +
-      '<circle cx="12" cy="9.8" r="2.4" fill="#E3B04B"/></svg>',
-    onRun: openWindow
   });
 })();
