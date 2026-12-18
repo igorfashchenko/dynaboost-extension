@@ -1,0 +1,16 @@
+{
+  "feature": "src/features/plugin-traces.js",
+  "expose": [
+    "run",
+    "shell"
+  ],
+  "with": [
+    "src/core.js",
+    "src/theme-table.js",
+    "src/code-view.js"
+  ],
+  "viewport": [
+    1400,
+    1000
+  ]
+}

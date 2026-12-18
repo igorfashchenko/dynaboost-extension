@@ -1,0 +1,6 @@
+{
+  "feature": "src/features/flow-run-export.js",
+  "expose": ["buildHtml", "payloadOf", "anonymised", "findDone", "findFiles", "findRecords", "startedOf", "touchedOf"],
+  "with": ["src/core.js", "src/theme-table.js", "src/code-view.js"],
+  "viewport": [1300, 1400]
+}

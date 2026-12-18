@@ -1,0 +1,19 @@
+{
+  "feature": "src/features/copy-data.js",
+  "expose": [
+    "run",
+    "connect",
+    "shell",
+    "columnsOf",
+    "listFetch"
+  ],
+  "with": [
+    "src/core.js",
+    "src/theme-table.js",
+    "src/code-view.js"
+  ],
+  "viewport": [
+    1300,
+    1100
+  ]
+}

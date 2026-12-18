@@ -1,0 +1,6 @@
+{
+  "feature": "src/features/form-dump.js",
+  "expose": ["pageHtml", "formViewHtml", "fieldsViewHtml", "choicesViewHtml", "navHtml"],
+  "with": ["src/core.js", "src/theme-table.js", "src/code-view.js", "src/features/form-logic.js"],
+  "viewport": [1200, 760]
+}

@@ -1,0 +1,6 @@
+{
+  "feature": "src/features/copy-code.js",
+  "expose": ["set", "scan"],
+  "with": ["src/core.js"],
+  "viewport": [1000, 900]
+}

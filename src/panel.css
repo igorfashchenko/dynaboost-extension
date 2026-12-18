@@ -1,0 +1,5181 @@
+/* DynaBoost panel. Namespaced under .db- and scoped to #dynaboost-root, so
+   it does not leak into the host page. Navy for the header, white for what is
+   read, gold as the one accent. */
+
+#dynaboost-root {
+  --db-navy-900: #0a1738;
+  --db-navy-800: #10224e;
+  --db-blue: #1e6bff;
+  --db-blue-soft: #3d8bff;
+  --db-gold: #e3b04b;
+  --db-surface: #ffffff;
+  --db-surface-sunk: #f5f7fc;
+  --db-ink: #10224e;
+  --db-ink-soft: #56637f;
+  --db-hairline: #dde3f0;
+  --db-blue-tint: #e9f1ff;
+  --db-rose: #e0445f;
+  /* Tiles: a raised card for what works here, a switch on toggles. */
+  --db-tile: #ffffff;
+  --db-tile-line: #d3dbea;
+  --db-tile-shadow: 0 1px 2px rgba(16, 34, 78, 0.07), 0 2px 6px rgba(16, 34, 78, 0.04);
+  --db-tile-hover: #f3f6fc;
+  --db-tile-hover-line: #b3c2de;
+  --db-switch-off: #c9d2e3;
+  --db-switch-knob: #ffffff;
+
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 2147483000;
+  display: none;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+#dynaboost-root.db-open {
+  display: block;
+}
+
+#dynaboost-root * {
+  box-sizing: border-box;
+}
+
+#dynaboost-root button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Panel ---------- */
+
+.db-panel {
+  width: 336px;
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--db-surface);
+  color: var(--db-ink);
+  border: 1px solid var(--db-hairline);
+  border-radius: 10px;
+  box-shadow: 0 10px 32px rgba(10, 23, 56, 0.28);
+  overflow: hidden;
+}
+
+.db-head {
+  position: relative;
+  /* Its own height always: a tall page of tiles must not squeeze it. */
+  flex: none;
+  padding: 14px 14px 13px;
+  background: linear-gradient(180deg, var(--db-navy-800), var(--db-navy-900));
+  color: #eef3ff;
+  border-bottom: 2px solid var(--db-gold);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  overflow: hidden;
+}
+
+/* The golden rectangle and spiral from the app mark. */
+.db-head::after,
+.db-dialog::after {
+  content: "";
+  position: absolute;
+  right: -18px;
+  top: -14px;
+  width: 150px;
+  height: 93px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-1%20-1%20235%20146%22%20fill%3D%22none%22%20stroke%3D%22%23e3b04b%22%3E%3Cg%20stroke-width%3D%220.9%22%20opacity%3D%220.55%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%22233%22%20height%3D%22144%22%2F%3E%3Cpath%20d%3D%22M144%200V144M144%2089H233M178%2089V144M144%20110H178M165%2089V110M165%20102H178M170%20102V110%22%2F%3E%3C%2Fg%3E%3Cpath%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%20d%3D%22M0%20144A144%20144%200%200%201%20144%200A89%2089%200%200%201%20233%2089A55%2055%200%200%201%20178%20144A34%2034%200%200%201%20144%20110A21%2021%200%200%201%20165%2089A13%2013%200%200%201%20178%20102A8%208%200%200%201%20170%20110%22%2F%3E%3C%2Fsvg%3E") no-repeat right top / contain;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.db-head > *,
+.db-dialog > * {
+  position: relative;
+  z-index: 1;
+}
+
+.db-dialog::after {
+  right: -22px;
+  top: -18px;
+  width: 210px;
+  height: 130px;
+  opacity: 0.4;
+}
+
+.db-head-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  flex: none;
+}
+
+.db-head-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* The version, small and dim, by the name. */
+.db-head-ver {
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #6f7fa6;
+  letter-spacing: 0.2px;
+  vertical-align: 1px;
+}
+
+.db-head-sub {
+  font-size: 12.5px;
+  color: #97a5c6;
+}
+
+.db-close {
+  margin-left: auto;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #97a5c6;
+}
+
+.db-close svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* As the (i) and the gear: gold under the pointer. */
+.db-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--db-gold);
+}
+
+/* ---------- Context strip ----------
+   What the page is about, with its id ready to copy. */
+
+.db-ctx {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  background: var(--db-surface-sunk);
+  border-bottom: 1px solid var(--db-hairline);
+  font-size: 12.5px;
+  color: var(--db-ink-soft);
+}
+
+.db-ctx-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.db-ctx-kind {
+  flex: none;
+  font-weight: 600;
+}
+
+.db-ctx-id {
+  font: 12px ui-monospace, Consolas, monospace;
+  color: var(--db-ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.db-ctx-id:hover {
+  color: var(--db-blue);
+}
+
+.db-ctx-sub {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: #97a5c6;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.db-ctx-sub:hover {
+  color: var(--db-blue);
+}
+
+.db-ctx-sub.db-ctx-sub-copied {
+  color: #1c6b32;
+}
+
+.db-ctx-sub.db-ctx-sub-failed {
+  color: #a11a1a;
+}
+
+.db-ctx-copy,
+.db-ctx-act {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 6px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.db-ctx-copy svg,
+.db-ctx-act svg {
+  width: 16px;
+  height: 16px;
+}
+
+.db-ctx-copy:hover:enabled,
+.db-ctx-act:hover {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+.db-ctx-copy:focus-visible,
+.db-ctx-act:focus-visible {
+  outline: 2px solid var(--db-blue-soft);
+  outline-offset: 1px;
+}
+
+/* The buttons at the strip's right: a tool's own (DynaBoost.ctxActions -
+   Find field's magnifier) left of the copy button, and over it while the
+   strip shows an id - so a whole id keeps its one line. */
+.db-ctx-btns {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.db-ctx-acts {
+  display: flex;
+  gap: 4px;
+}
+
+.db-ctx-acts[hidden],
+.db-ctx-act[hidden] {
+  display: none;
+}
+
+.db-ctx-acting:not([data-id=""]) .db-ctx-btns {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.db-ctx-copy:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.db-ctx-copied .db-ctx-copy {
+  border-color: #1c6b32;
+  background: #e4f4e8;
+  color: #1c6b32;
+}
+
+.db-ctx-copied .db-ctx-id {
+  color: #1c6b32;
+}
+
+.db-ctx-failed .db-ctx-copy {
+  border-color: #a11a1a;
+  background: #fde8e8;
+  color: #a11a1a;
+}
+
+.db-top:empty {
+  display: none;
+}
+
+.db-top {
+  padding: 10px 14px 2px;
+  background: var(--db-surface);
+  border-bottom: 1px solid var(--db-hairline);
+}
+
+/* ---------- My shortcuts (pinned solutions and apps) ---------- */
+
+.db-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px; /* the height of "+ Add", so folding does not jump */
+  margin-bottom: 9px;
+}
+
+.db-sec-folded {
+  margin-bottom: 8px;
+}
+
+.db-sec-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: 600 12.5px "Segoe UI", system-ui, sans-serif;
+  color: var(--db-ink-soft);
+  cursor: pointer;
+  text-align: left;
+}
+
+.db-sec-toggle svg {
+  transition: transform 0.15s;
+}
+
+.db-sec-folded .db-sec-toggle svg {
+  transform: rotate(-90deg);
+}
+
+.db-sec-toggle:hover {
+  color: var(--db-ink);
+}
+
+.db-sec-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--db-surface-sunk);
+  border: 1px solid var(--db-hairline);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.db-sec-add {
+  padding: 2px 9px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 12px;
+  background: var(--db-surface);
+  color: var(--db-blue);
+  font: 600 11.5px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.db-sec-add:hover {
+  border-color: var(--db-blue);
+}
+
+.db-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* Height follows the content, so both lines of a long name always show -
+   Segoe UI on Windows runs taller than a fixed height allows. Slots in a row
+   stretch to the tallest. */
+.db-slot {
+  position: relative;
+  min-width: 0;
+  min-height: 64px;
+  padding: 4px 7px 6px 8px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 1.5px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.db-slot-full {
+  border-left: 3px solid var(--db-gold);
+}
+
+.db-slot-full:hover,
+.db-slot-full:focus-visible {
+  border-color: #b9c6de;
+  border-left-color: var(--db-gold);
+  background: #eef2f9;
+  outline: none;
+}
+
+/* The environment is the small print: one line. The solution is what you
+   look for: up to two lines before "...". */
+.db-slot-env {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--db-ink-soft);
+}
+
+.db-slot-sol {
+  /* Two lines at most, shortened with "..." by solution-pins.js (fitName):
+       a CSS line clamp cuts the descenders. */
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--db-ink);
+  word-break: break-word;
+}
+
+.db-sec-note {
+  margin: -3px 0 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border-left: 3px solid var(--db-rose);
+  background: #fdecef;
+  color: #9b1c36;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+}
+
+.db-slot-tool {
+  position: absolute;
+  top: 2px;
+  display: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--db-hairline);
+  border-radius: 4px;
+  background: #fff;
+  align-items: center;
+  justify-content: center;
+  color: var(--db-ink-soft);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(16, 34, 78, 0.12);
+}
+
+.db-slot-tool svg {
+  display: block;
+  width: 9px;
+  height: 9px;
+}
+
+/* Both in the top right corner, beside the environment's line - which
+   makes room for them - never over the solution's name. */
+.db-slot-edit {
+  right: 21px;
+}
+
+.db-slot-del {
+  right: 3px;
+}
+
+/* A model-driven app's third tool: the App designer. */
+.db-slot-design {
+  right: 39px;
+}
+
+.db-slot-full.db-slot-three:hover .db-slot-env,
+.db-slot-full.db-slot-three:focus-within .db-slot-env {
+  padding-right: 54px;
+}
+
+.db-slot-full:hover .db-slot-tool,
+.db-slot-full:focus-within .db-slot-tool {
+  display: flex;
+}
+
+.db-slot-full:hover .db-slot-env,
+.db-slot-full:focus-within .db-slot-env {
+  padding-right: 36px;
+}
+
+/* Both in the app's gold: clear on hover, quiet otherwise. */
+.db-slot-tool:hover,
+.db-slot-tool:focus-visible {
+  border-color: var(--db-gold);
+  color: #9a6a12;
+  background: #fff7e6;
+  outline: none;
+}
+
+.db-slot-empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: var(--db-surface-sunk);
+  color: var(--db-ink-soft);
+}
+
+.db-slot-empty:hover {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+.db-slot-plus {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* Same size and weight as a solution name, in grey. */
+.db-slot-hint {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.db-slot-flash {
+  border-color: var(--db-gold);
+  background: #fff7e6;
+  box-shadow: 0 0 0 2px rgba(227, 176, 75, 0.35);
+}
+
+/* An app's shortcut: blue where a solution's is gold - its edge, its ✎ and
+   ✕, and its flash when it is already pinned. */
+.db-slot-full.db-slot-app,
+.db-slot-full.db-slot-app:hover,
+.db-slot-full.db-slot-app:focus-visible {
+  border-left-color: var(--db-blue-soft);
+}
+
+.db-slot-app .db-slot-tool:hover,
+.db-slot-app .db-slot-tool:focus-visible {
+  border-color: var(--db-blue-soft);
+  color: var(--db-blue);
+  background: var(--db-blue-tint);
+}
+
+.db-slot-app.db-slot-flash {
+  border-color: var(--db-blue-soft);
+  background: var(--db-blue-tint);
+  box-shadow: 0 0 0 2px rgba(61, 139, 255, 0.3);
+}
+
+/* Moved as the panel's tiles are: the place it will land in, dashed in its
+   colour, and a lifted copy under the pointer (.db-ghost). */
+.db-slot-full {
+  user-select: none;
+}
+
+.db-slot-full.db-drag-src,
+.db-slot-full.db-drag-src:hover {
+  border: 1px dashed var(--db-gold);
+  background: #fff7e6;
+  box-shadow: none;
+}
+
+.db-slot-full.db-slot-app.db-drag-src,
+.db-slot-full.db-slot-app.db-drag-src:hover {
+  border-color: var(--db-blue);
+  background: var(--db-blue-tint);
+}
+
+.db-slot-full.db-ghost {
+  background: var(--db-surface);
+}
+
+/* The small list "+ Add" opens in a solution that holds apps: the solution
+   (gold), then its apps (blue). Paddings and gaps in the golden ratio. */
+.db-pick {
+  position: absolute;
+  z-index: 5;
+  width: 233px;
+  padding: 8px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface);
+  box-shadow: 0 8px 21px rgba(10, 23, 56, 0.22);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.db-pick-h {
+  margin: 0 5px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--db-ink-soft);
+}
+
+.db-pick-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  margin: 0 0 3px;
+  padding: 5px 8px 5px 13px;
+  border: 1px solid transparent;
+  border-left: 3px solid var(--db-gold);
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--db-ink);
+}
+
+.db-pick-row:last-child {
+  margin-bottom: 0;
+}
+
+.db-pick-row.db-pick-app {
+  border-left-color: var(--db-blue-soft);
+}
+
+.db-pick-row:hover,
+.db-pick-row:focus-visible {
+  border-color: var(--db-hairline);
+  border-left-color: var(--db-gold);
+  background: var(--db-surface-sunk);
+  outline: none;
+}
+
+.db-pick-row.db-pick-app:hover,
+.db-pick-row.db-pick-app:focus-visible {
+  border-left-color: var(--db-blue-soft);
+}
+
+
+.db-pick-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.db-pick-kind {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--db-ink-soft);
+}
+
+.db-pick-row.db-pick-managed {
+  opacity: 0.72;
+}
+
+.db-pick-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  font-size: 12px;
+  color: var(--db-ink-soft);
+}
+
+.db-pick-note {
+  margin: 0 0 5px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--db-surface-sunk);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--db-rose);
+}
+
+/* The one area that scrolls (see buildShell): what is in it keeps its size. */
+.db-mid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--db-surface);
+}
+
+.db-mid > * {
+  flex: none;
+}
+
+.db-body {
+  padding: 14px 14px 6px;
+  background: var(--db-surface);
+}
+
+.db-group-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--db-ink-soft);
+  margin: 2px 0 9px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--db-hairline);
+}
+
+.db-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+/* A section's name folds it, with My shortcuts' chevron: the same fold as
+   Say thanks, grid-template-rows from 1fr to 0fr. Folded, a count of its
+   tiles - and of its switches that are on, in their blue. */
+.db-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.db-group-toggle:hover {
+  color: var(--db-ink);
+}
+
+.db-group-toggle:focus-visible {
+  outline: 2px solid var(--db-blue-soft);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.db-group-toggle svg {
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.db-group-folded .db-group-toggle svg {
+  transform: rotate(-90deg);
+}
+
+.db-group-badge {
+  flex: none;
+}
+
+.db-group:not(.db-group-folded) .db-group-badge {
+  display: none;
+}
+
+.db-group-on {
+  padding: 0 6px;
+  border: 1px solid var(--db-blue-soft);
+  border-radius: 9px;
+  background: var(--db-blue-tint);
+  color: var(--db-blue);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.db-group-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+.db-group-clip {
+  min-height: 0;
+}
+
+.db-group-folded .db-group-clip,
+.db-group-moving .db-group-clip {
+  overflow: hidden;
+}
+
+.db-group-folded .db-group-fold {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s linear 0.2s;
+}
+
+.db-group-fold .db-grid {
+  transition: opacity 0.22s ease-out 0.04s;
+}
+
+.db-group-folded .db-grid {
+  opacity: 0;
+  transition: opacity 0.14s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-group-fold,
+  .db-group-fold .db-grid,
+  .db-group-toggle svg {
+    transition-duration: 0.01s;
+  }
+}
+
+/* An action's answer (Copy work item): a card that folds down under the
+   list the way Say thanks does - the same fold, the same look. With both
+   open, it sits above Say thanks. */
+.db-sheet.db-fold-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+.db-sheet.db-fold-open > .db-fold-clip > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.22s ease-out 0.04s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.db-sheet-in {
+  position: relative;
+  padding: 10px 14px 12px;
+  border-top: 2px solid var(--db-gold);
+  background: linear-gradient(180deg, #fffaf0, var(--db-surface) 70%);
+}
+
+.db-sheet-error .db-sheet-in {
+  border-top-color: var(--db-rose);
+}
+
+.db-sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.db-sheet-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--db-blue);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.db-sheet-error .db-sheet-mark {
+  background: var(--db-rose);
+}
+
+.db-sheet-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--db-ink);
+}
+
+.db-sheet-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px 0 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--db-ink-soft);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.db-sheet-close:hover {
+  background: var(--db-surface-sunk);
+  color: var(--db-ink);
+}
+
+.db-sheet-sub {
+  margin: 3px 0 0 26px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--db-ink-soft);
+}
+
+.db-sheet-sub:empty,
+.db-sheet-actions:empty {
+  display: none;
+}
+
+.db-sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px; /* the buttons take it: #dynaboost-root button inherits its font */
+}
+
+.db-sheet-actions button {
+  min-width: 0;
+  padding: 7px 6px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface);
+  color: var(--db-ink);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease, opacity 150ms ease;
+}
+
+.db-sheet-actions button:hover:enabled {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+.db-sheet-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.db-sheet-actions button.db-sheet-done {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.db-sheet-actions button:focus-visible {
+  outline: 2px solid var(--db-blue-soft);
+  outline-offset: 1px;
+}
+
+/* A tile at work: its icon breathes until the answer is there. */
+.db-tile-busy {
+  cursor: progress;
+}
+
+.db-tile-busy svg {
+  animation: db-busy 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes db-busy {
+  to {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+}
+
+.db-empty {
+  padding: 10px 2px 18px;
+  font-size: 13px;
+  color: var(--db-ink-soft);
+}
+
+/* ---------- Tiles ---------- */
+
+.db-tile {
+  position: relative;
+  /* As tall as the tallest tile in the panel (core.js: equalTiles). */
+  min-height: var(--db-tile-h, 92px);
+  padding: 13px 5px 14px;
+  border: 1px solid var(--db-tile-line);
+  border-radius: 8px;
+  background: var(--db-tile);
+  box-shadow: var(--db-tile-shadow);
+  color: var(--db-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: center;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.db-tile svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+/* Old pages (Dynamics 365's classic designers) give every button a size of
+   their own - a fixed width, a height: the tiles fill their grid cell all
+   the same (the id outranks a page's rule for buttons). */
+#dynaboost-root .db-tile {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  float: none;
+  line-height: normal;
+}
+
+/* Full colour on every tile that works here (the id outranks the rules of
+   an older version still in a tab not reloaded after an update). */
+#dynaboost-root .db-tile svg {
+  filter: none;
+  opacity: 1;
+}
+
+.db-tile-name {
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.db-tile:hover {
+  border-color: var(--db-tile-hover-line);
+  background: var(--db-tile-hover);
+}
+
+.db-tile:focus-visible {
+  outline: 2px solid var(--db-blue);
+  outline-offset: 1px;
+}
+
+/* A toggle shows on or off with the switch in its corner, never by greying
+   out: grey means only "not on this page". */
+.db-tile-toggle::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 18px;
+  height: 10px;
+  border-radius: 5px;
+  background: radial-gradient(circle at 5px 50%, var(--db-switch-knob) 3px, transparent 3.5px), var(--db-switch-off);
+}
+
+.db-tile-toggle[aria-pressed="true"] {
+  background: var(--db-blue-tint);
+  border-color: var(--db-blue);
+  color: var(--db-navy-800);
+  font-weight: 600;
+}
+
+.db-tile-toggle[aria-pressed="true"]::before {
+  background: radial-gradient(circle at 13px 50%, #ffffff 3px, transparent 3.5px), var(--db-blue);
+}
+
+.db-tile-toggle[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--db-gold);
+}
+
+/* Shown only via "Show all": belongs to another page - flat, dashed and
+   grey, under the "On other pages" rule. */
+.db-tile-away,
+.db-tile-away:hover {
+  cursor: default;
+  border: 1px dashed var(--db-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--db-ink-soft);
+  opacity: 1;
+}
+
+#dynaboost-root .db-tile-away svg {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.db-tile-away .db-tile-name {
+  opacity: 0.8;
+}
+
+.db-tile-away::before {
+  display: none;
+}
+
+.db-away-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--db-ink-soft);
+}
+
+.db-away-head::before,
+.db-away-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--db-hairline);
+}
+
+.db-group-away {
+  opacity: 0.65;
+}
+
+.db-foot {
+  padding: 10px 14px;
+  background: var(--db-surface-sunk);
+  border-top: 1px solid var(--db-hairline);
+  font-size: 12px;
+  color: var(--db-ink-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.db-scope {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+  /* One width for Show all (n) and Show less, whatever the count: nothing in
+     the footer moves under the pointer. */
+  width: 99px;
+  height: 31px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  overflow: hidden;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--db-hairline);
+  border-radius: 20px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.db-scope:hover {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+/* ---------- Arranging ----------
+   The pencil in the footer (core.js, "arranging"): tiles move within their
+   section, sections by their name. Meanwhile the footer holds Reset order
+   and Done, and nothing runs. */
+
+.db-arrange {
+  flex: none;
+  margin-left: auto;
+  width: 31px;
+  height: 31px;
+  padding: 7px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 50%;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+}
+
+.db-arrange svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.db-arrange:hover {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+.db-arrange + .db-scope,
+.db-view + .db-scope {
+  margin-left: 0;
+}
+
+/* ---------- Tiles or a compact list (core.js, setView) ----------
+   One capsule, as tall as the footer's other buttons: the pencil, a hairline,
+   then four squares and three bars - the view shown filled gold. */
+
+.db-view {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 31px;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 1px solid var(--db-hairline);
+  border-radius: 16px;
+  background: var(--db-surface);
+}
+
+.db-view button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--db-ink-soft);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.db-view svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* the pencil as one of the capsule's buttons (its own look is for a pencil alone) */
+.db-view .db-arrange {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+}
+
+.db-view .db-arrange svg {
+  width: 15px;
+  height: 15px;
+}
+
+.db-view-sep {
+  flex: none;
+  width: 1px;
+  height: 15px;
+  margin: 0 2px;
+  background: var(--db-hairline);
+}
+
+.db-view button:hover {
+  color: var(--db-blue);
+}
+
+.db-view button[aria-pressed="true"] {
+  background: var(--db-gold);
+  color: #10224e;
+  cursor: default;
+}
+
+#dynaboost-root.db-dark .db-view button[aria-pressed="true"] {
+  color: #10224e;
+}
+
+.db-view button:focus-visible {
+  outline: 2px solid var(--db-blue);
+  outline-offset: 1px;
+}
+
+/* The list: two to a line, every row the same height whatever its name -
+   up to two lines, a smaller type first (equalTiles) - its icon on the
+   left, its switch or settings pencil on the right, in the middle of it. */
+#dynaboost-root.db-list .db-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 7px;
+}
+
+#dynaboost-root.db-list .db-tile {
+  height: 42px;
+  min-height: 0;
+  box-sizing: border-box;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 9px;
+  text-align: left;
+}
+
+#dynaboost-root.db-list .db-tile svg {
+  width: 18px;
+  height: 18px;
+}
+
+#dynaboost-root.db-list .db-tile-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+#dynaboost-root.db-list .db-tile-toggle {
+  padding-right: 31px;
+}
+
+#dynaboost-root.db-list .db-tile:has(.db-tile-set) {
+  padding-right: 30px;
+}
+
+#dynaboost-root.db-list .db-tile-toggle::before {
+  top: 50%;
+  right: 9px;
+  margin-top: -5px;
+}
+
+#dynaboost-root.db-list .db-tile-toggle[aria-pressed="true"]::after {
+  left: 8px;
+  bottom: 4px;
+}
+
+#dynaboost-root.db-list .db-tile-set {
+  top: 50%;
+  right: 6px;
+  margin-top: -11px;
+}
+
+
+/* NEW small in the row's upper left corner, over its icon - inside the frame, not on it. */
+#dynaboost-root.db-list .db-tile-new {
+  top: 3px;
+  left: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 7.5px;
+  line-height: 11px;
+}
+
+/* Arranging: the grip on the left, in the middle of the row; the switch
+   makes way, as nothing is switched meanwhile. */
+#dynaboost-root.db-list .db-arranging .db-tile {
+  padding: 0 9px 0 21px;
+}
+
+#dynaboost-root.db-list .db-arranging .db-tile-toggle::before,
+#dynaboost-root.db-list .db-arranging .db-tile-toggle::after {
+  display: none;
+}
+
+#dynaboost-root.db-list .db-arranging .db-grip {
+  top: 50%;
+  left: 7px;
+  margin-top: -6px;
+}
+
+.db-arrange-reset,
+.db-arrange-done,
+.db-arranging .db-thanks-btn,
+.db-arranging .db-arrange,
+.db-arranging .db-view,
+.db-arranging .db-scope {
+  display: none;
+}
+
+.db-arranging .db-arrange-reset,
+.db-arranging .db-arrange-done {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 5px 14px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 20px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.db-arranging .db-arrange-reset:hover:enabled {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+.db-arranging .db-arrange-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.db-arranging .db-arrange-done {
+  margin-left: auto;
+  padding: 5px 20px;
+  border-color: var(--db-blue);
+  background: var(--db-blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.db-arranging .db-arrange-done:hover {
+  filter: brightness(1.08);
+}
+
+.db-arrange-reset:focus-visible,
+.db-arrange-done:focus-visible,
+.db-arrange:focus-visible,
+.db-arranging .db-group-name:focus-visible {
+  outline: 2px solid var(--db-blue-soft);
+  outline-offset: 1px;
+}
+
+.db-arrange-note {
+  margin: -4px 0 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--db-blue-tint);
+  color: var(--db-ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Six dots: what can be picked up. */
+.db-grip {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 8px;
+  height: 12px;
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.5px) 0 0 / 4px 4px;
+  color: var(--db-ink-soft);
+  opacity: 0.75;
+}
+
+.db-arranging .db-tile {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.db-arranging .db-tile:hover {
+  border-color: var(--db-blue);
+}
+
+.db-arranging .db-group-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.db-arranging .db-group-name:hover {
+  color: var(--db-ink);
+}
+
+.db-arranging .db-group-name .db-grip {
+  position: static;
+  flex: none;
+}
+
+.db-group-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The place it will land in, dashed. */
+.db-tile.db-drag-src {
+  border: 1px dashed var(--db-blue);
+  background: var(--db-blue-tint);
+  box-shadow: none;
+}
+
+.db-drag-src > *,
+.db-tile.db-drag-src::before,
+.db-tile.db-drag-src::after {
+  visibility: hidden;
+}
+
+.db-group.db-drag-src {
+  border-radius: 6px;
+  outline: 1px dashed var(--db-blue);
+  background: var(--db-blue-tint);
+}
+
+/* What is held, under the pointer. */
+.db-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: 0 12px 26px rgba(16, 34, 78, 0.22), 0 2px 6px rgba(16, 34, 78, 0.12);
+}
+
+.db-tile.db-ghost {
+  border-color: var(--db-blue);
+  background: var(--db-tile);
+}
+
+/* A section with its tiles, outside the panel: its own frame, and its name
+   laid out as in the panel. */
+.db-group.db-ghost {
+  padding: 8px 10px 0;
+  border: 1px solid var(--db-blue);
+  border-radius: 8px;
+  background: var(--db-surface);
+  box-sizing: content-box;
+  translate: -11px -9px;
+}
+
+.db-ghost .db-group-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--db-ink);
+}
+
+.db-ghost .db-group-name .db-grip {
+  position: static;
+  flex: none;
+}
+
+.db-ghost .db-grid {
+  margin-bottom: 10px;
+}
+
+.db-dragging,
+.db-dragging * {
+  cursor: grabbing !important;
+}
+
+/* ---------- Say thanks ----------
+   A grey heart, rose on hover and while the card is open. */
+
+.db-thanks-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 31px;
+  box-sizing: border-box;
+  padding: 0 12px 0 9px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 20px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.db-thanks-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transition: fill 0.15s, transform 0.2s;
+}
+
+.db-thanks-btn:hover,
+.db-thanks-open .db-thanks-btn {
+  border-color: #f3c3cb;
+  background: #fff5f7;
+  color: var(--db-rose);
+}
+
+.db-thanks-btn:hover svg,
+.db-thanks-open .db-thanks-btn svg {
+  fill: var(--db-rose);
+}
+
+.db-panel:not(.db-thanks-open) .db-thanks-btn:hover svg {
+  animation: db-beat 0.9s ease-in-out infinite;
+}
+
+/* One small pop as the card opens. */
+.db-thanks-open .db-thanks-btn svg {
+  animation: db-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes db-pop {
+  from { transform: scale(0.7); }
+  to { transform: scale(1); }
+}
+
+@keyframes db-beat {
+  0%, 100% { transform: scale(1); }
+  20% { transform: scale(1.18); }
+  40% { transform: scale(0.96); }
+  60% { transform: scale(1.1); }
+}
+
+/* Folds: the box animates grid-template-rows from 0fr to 1fr, so no height
+ * is measured in script. visibility flips only once shut, so hidden buttons
+ * cannot take focus. */
+.db-fold {
+  flex: none;
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s linear 0.2s;
+}
+
+.db-fold-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.db-fold-clip > * {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.14s ease-in, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.db-thanks-open .db-thanks,
+.db-qr-open .db-qr,
+.db-wallets-open .db-wallets {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+.db-thanks-open .db-thanks > .db-fold-clip > *,
+.db-qr-open .db-qr > .db-fold-clip > *,
+.db-wallets-open .db-wallets > .db-fold-clip > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.22s ease-out 0.04s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.db-thanks-in {
+  position: relative;
+  padding: 10px 14px 9px;
+  border-top: 2px solid var(--db-gold);
+  background: linear-gradient(180deg, #fffaf0, var(--db-surface) 70%);
+}
+
+.db-thanks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.db-thanks-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--db-ink);
+}
+
+.db-thanks-said .db-thanks-title::after {
+  content: " \2665";
+  color: var(--db-rose);
+}
+
+.db-thanks-close {
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px 0 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--db-ink-soft);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.db-thanks-close:hover {
+  background: var(--db-surface-sunk);
+  color: var(--db-ink);
+}
+
+.db-thanks-text {
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--db-ink-soft);
+}
+
+.db-thanks-opt {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface);
+  color: var(--db-ink);
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.db-thanks-opt > svg:not(.db-go) {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.db-thanks-opt:hover {
+  border-color: var(--db-blue);
+  background: var(--db-blue-tint);
+  text-decoration: none;
+}
+
+/* Once or Monthly: a two-way switch above the pay button. Monthly puts,
+ * in Crypto's place (it has no monthly), a row of the same size: the amount
+ * a month and how it ends. */
+.db-thanks-seg {
+  display: flex;
+  gap: 2px;
+  margin-top: 10px;
+  padding: 3px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 9px;
+  background: var(--db-surface-sunk);
+}
+
+.db-thanks-seg button {
+  flex: 1;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--db-ink-soft);
+  font: 600 12.5px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.db-thanks-seg button:hover {
+  color: var(--db-ink);
+}
+
+.db-thanks-seg button[aria-pressed="true"] {
+  background: var(--db-surface);
+  color: var(--db-ink);
+  box-shadow: 0 1px 3px rgba(16, 34, 78, 0.14);
+}
+
+.db-thanks-plan {
+  display: none;
+  cursor: default;
+}
+
+.db-thanks-plan:hover {
+  border-color: var(--db-hairline);
+  background: var(--db-surface);
+}
+
+.db-thanks-monthly .db-thanks-plan {
+  display: flex;
+}
+
+.db-plan-chips {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.db-plan-chip {
+  min-width: 40px;
+  padding: 3px 8px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 7px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  font: 600 12.5px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.db-plan-chip:hover {
+  border-color: var(--db-gold);
+  color: #9a6a12;
+}
+
+/* The amount picked: in the app's gold, as the other gold marks. */
+.db-plan-chip[aria-pressed="true"] {
+  border-color: var(--db-gold);
+  background: #fff7e6;
+  color: #9a6a12;
+}
+
+.db-thanks-monthly .db-thanks-crypto,
+.db-thanks-monthly .db-wallets,
+.db-qr-none .db-thanks-qrbtn,
+.db-qr-none .db-qr {
+  display: none;
+}
+
+/* The main way: navy like the header, with the gold rule under it. */
+/* The pay button and, beside it, the QR one - a split button in the same
+ * navy, the QR half narrow, so the row still reads as one way to pay. */
+.db-thanks-payrow {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.db-thanks-payrow .db-thanks-pay {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.db-thanks-qrbtn {
+  flex: none;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.db-thanks-qrbtn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.db-thanks-qrbtn:hover,
+.db-qr-open .db-thanks-qrbtn {
+  border-color: var(--db-blue);
+  background: var(--db-blue-tint);
+  color: var(--db-blue);
+}
+
+.db-qr-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.db-qr-code {
+  flex: none;
+  width: 118px;
+  height: 118px;
+  display: block;
+}
+
+.db-qr-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--db-ink-soft);
+}
+
+.db-qr-text b {
+  font-size: 13px;
+  color: var(--db-ink);
+}
+
+.db-thanks-opt-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.db-thanks-opt-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.db-thanks-opt-sub {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--db-ink-soft);
+}
+
+/* Crypto's chevron: it opens below. */
+.db-thanks-opt-go {
+  margin-left: auto;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--db-ink-soft);
+  transition: transform 0.15s;
+}
+
+.db-thanks-chev {
+  font-size: 20px;
+}
+
+/* The arrow out, on Card or PayPal and Rate DynaBoost: gold, the same size. */
+.db-go {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  color: var(--db-gold);
+  transition: transform 0.15s;
+}
+
+.db-thanks-pay:hover .db-go,
+.db-thanks-rate:hover .db-go {
+  transform: translate(2px, -2px);
+}
+
+.db-wallets-open .db-thanks-chev {
+  transform: rotate(90deg);
+}
+
+.db-wallets-in {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface-sunk);
+}
+
+.db-wallet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.db-wallet + .db-wallet {
+  border-top: 1px solid var(--db-hairline);
+}
+
+.db-wallet-coin {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.db-wallet-coin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.db-wallet-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.db-wallet-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--db-ink);
+}
+
+.db-wallet-net {
+  font-size: 11px;
+  color: var(--db-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.db-wallet-addr {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12px;
+  color: var(--db-ink);
+  cursor: copy;
+}
+
+.db-wallet-soon .db-wallet-addr {
+  font-family: inherit;
+  font-style: italic;
+  color: var(--db-ink-soft);
+  cursor: default;
+}
+
+.db-wallet-copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 6px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.db-wallet-copy svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.db-wallet-copy:hover {
+  border-color: var(--db-blue);
+  color: var(--db-blue);
+}
+
+.db-wallet-copy:active {
+  transform: translateY(1px);
+}
+
+.db-wallet-copied .db-wallet-copy,
+.db-wallet-copied .db-wallet-copy:hover {
+  border-color: #1c6b32;
+  background: #e4f4e8;
+  color: #1c6b32;
+}
+
+.db-wallet-copied .db-wallet-net {
+  color: #1c6b32;
+  font-weight: 600;
+}
+
+.db-wallet-failed .db-wallet-copy,
+.db-wallet-failed .db-wallet-net {
+  border-color: #a11a1a;
+  color: #a11a1a;
+}
+
+.db-wallets-note {
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--db-hairline);
+  font-size: 11px;
+  color: var(--db-ink-soft);
+}
+
+.db-thanks-note {
+  margin-top: 7px;
+  font-size: 11px;
+  color: #8a95ad;
+  text-align: center;
+}
+
+.db-thanks-stripe {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(138, 149, 173, 0.5);
+  text-underline-offset: 2px;
+}
+
+.db-thanks-stripe:hover,
+.db-thanks-stripe:focus-visible {
+  color: #9a6a12;
+  text-decoration-color: currentColor;
+  outline: none;
+}
+
+/* At the bottom of the card: Rate DynaBoost, and who made it - framed rows,
+   like the payments above. */
+.db-thanks-links {
+  margin-top: 8px;
+}
+
+.db-thanks-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+  padding: 6px 11px 6px 10px;
+  border: 1px solid var(--db-hairline);
+  border-radius: 8px;
+  background: var(--db-surface);
+  color: var(--db-ink-soft);
+  text-decoration: none;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.db-thanks-link:hover {
+  border-color: var(--db-blue);
+  background: var(--db-blue-tint);
+  color: var(--db-ink);
+}
+
+.db-link-star,
+.db-me-mono {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.db-link-star {
+  display: grid;
+  place-items: center;
+  background: rgba(227, 176, 75, 0.16);
+  color: var(--db-gold);
+}
+
+.db-link-star svg {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.db-thanks-rate:hover .db-link-star svg {
+  transform: scale(1.15) rotate(-8deg);
+}
+
+.db-me-mono {
+  background: linear-gradient(135deg, var(--db-navy-800), var(--db-navy-900));
+  box-shadow: inset 0 0 0 1px rgba(227, 176, 75, 0.55);
+  color: var(--db-gold);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 22px;
+  text-align: center;
+}
+
+.db-link-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+.db-link-small {
+  font-size: 11px;
+}
+
+.db-link-text b {
+  font-weight: 600;
+  color: var(--db-ink);
+}
+
+.db-me-in {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  opacity: 0.9;
+  transition: opacity 0.15s;
+}
+
+.db-thanks-me:hover .db-me-in {
+  opacity: 1;
+}
+
+/* After real use, and after an update: a small gold dot on the heart. */
+.db-thanks-due::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 21px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--db-gold);
+  box-shadow: 0 0 0 2px var(--db-surface), 0 0 0 4px rgba(227, 176, 75, 0.25);
+  animation: db-due 2s ease-out infinite;
+}
+
+/* A ring that grows and fades, then a rest - a notification, not an alarm. */
+@keyframes db-due {
+  0% {
+    box-shadow: 0 0 0 2px var(--db-surface), 0 0 0 2px rgba(227, 176, 75, 0.85);
+  }
+  60%,
+  100% {
+    box-shadow: 0 0 0 2px var(--db-surface), 0 0 0 11px rgba(227, 176, 75, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-thanks-btn svg,
+  .db-tile-busy svg,
+  .db-thanks-due::after {
+    animation: none !important;
+  }
+}
+
+/* ---------- Light / dark ----------
+   Dark mode: the tokens change, and the colours written out above get a dark
+   twin here. The header is navy in both. Which one: Appearance in Settings. */
+
+/* The gear: opens Settings. The header is navy in both modes, so it needs no
+   dark twin. */
+.db-gear {
+  margin-left: auto;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #97a5c6;
+}
+
+.db-gear svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.db-gear:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--db-gold);
+}
+
+.db-gear:focus-visible,
+.db-info:focus-visible,
+.db-close:focus-visible {
+  outline: 2px solid var(--db-gold);
+  outline-offset: -2px;
+}
+
+.db-gear + .db-close {
+  margin-left: 0;
+}
+
+/* The (i): opens the help page. The header is navy in both modes, so it
+   needs no dark twin. */
+.db-info {
+  margin-left: auto;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #97a5c6;
+}
+
+.db-info svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.db-info:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--db-gold);
+}
+
+/* After an update: the heart's gold dot on the (i) too - What's new is
+   waiting. Its ring is the header's navy, the same in both modes. */
+.db-info-due::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--db-gold);
+  box-shadow: 0 0 0 2px var(--db-navy-800);
+  animation: db-due-head 2s ease-out infinite;
+}
+
+@keyframes db-due-head {
+  0% {
+    box-shadow: 0 0 0 2px var(--db-navy-800), 0 0 0 2px rgba(227, 176, 75, 0.85);
+  }
+  60%,
+  100% {
+    box-shadow: 0 0 0 2px var(--db-navy-800), 0 0 0 10px rgba(227, 176, 75, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-info-due::after {
+    animation: none;
+  }
+}
+
+.db-info + .db-gear {
+  margin-left: 0;
+}
+
+/* The three buttons sit together, a little narrower (the icons keep their
+   size); Time saved takes the room. */
+.db-head:has(.db-saved) {
+  gap: 10px;
+  padding-right: 9px;
+}
+
+.db-head:has(.db-saved) :is(.db-info, .db-gear, .db-close) {
+  width: 26px;
+}
+
+.db-head:has(.db-saved) .db-info {
+  padding: 5px 4px;
+}
+
+.db-head:has(.db-saved) .db-gear {
+  padding: 5px 4px;
+}
+
+/* One spacing between what is drawn: the capsule, the (i), the gear and
+   the × each about 14 px apart (measured on the icons' strokes, not their
+   buttons - the gear and the × are drawn smaller in theirs). */
+.db-head .db-info + .db-gear {
+  margin-left: -8px;
+}
+
+/* The × drawn as the others are, in a button of the gear's size. */
+.db-head:has(.db-saved) .db-close {
+  padding: 5px 4px;
+}
+
+.db-head .db-gear + .db-close {
+  margin-left: -10px;
+}
+
+/* ---------- Time saved ----------
+   A slim capsule in the header with a thin gold frame: the number, then the
+   unit in gold (time-saved.js). A new value rolls in from below and the frame
+   lights up for a moment. The header is navy in both modes, so it needs no
+   dark twin. */
+
+/* The name never wraps; the room left goes between it and the capsule. */
+.db-head-text {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.db-head:has(.db-saved) .db-head-text {
+  margin-right: auto;
+}
+
+.db-head .db-saved {
+  margin: 0 -2px 0 -5px;
+}
+
+.db-head .db-saved + .db-info {
+  margin-left: 0;
+}
+
+.db-saved {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid rgba(227, 176, 75, 0.5);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: default;
+  transition: border-color 0.6s, box-shadow 0.6s;
+}
+
+.db-saved.db-saved-glow {
+  border-color: var(--db-gold);
+  box-shadow: 0 0 0 3px rgba(227, 176, 75, 0.22);
+}
+
+.db-saved-n {
+  position: relative;
+  display: inline-block;
+  height: 18px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #eef3ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-saved-n > i {
+  display: block;
+  font-style: normal;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s;
+}
+
+.db-saved-n > i.db-saved-out {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  transform: translateY(-100%);
+  opacity: 0;
+}
+
+.db-saved-n > i.db-saved-in {
+  transform: translateY(100%);
+  opacity: 0;
+}
+
+.db-saved-u {
+  /* On the number's baseline, not its middle. */
+  position: relative;
+  top: 1px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.2px;
+  color: var(--db-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-saved,
+  .db-saved-n > i {
+    transition-duration: 0.01s;
+  }
+}
+
+#dynaboost-root.db-dark {
+  --db-blue: #4d8dff;
+  --db-blue-soft: #6aa2ff;
+  --db-surface: #121a2f;
+  --db-surface-sunk: #0c1325;
+  --db-ink: #e3e9f7;
+  --db-ink-soft: #9aa8c7;
+  --db-hairline: #26324f;
+  --db-blue-tint: #172a55;
+  --db-rose: #ff6b84;
+  --db-tile: #18223d;
+  --db-tile-line: #2c3a5e;
+  --db-tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --db-tile-hover: #1e2a4a;
+  --db-tile-hover-line: #41548a;
+  --db-switch-off: #3a4a72;
+  --db-switch-knob: #c3cde3;
+  color-scheme: dark;
+}
+
+#dynaboost-root.db-dark .db-link-star {
+  background: rgba(227, 176, 75, 0.14);
+}
+
+#dynaboost-root.db-dark .db-me-mono {
+  box-shadow: inset 0 0 0 1px rgba(227, 176, 75, 0.45);
+}
+
+#dynaboost-root.db-dark .db-thanks-due::after {
+  animation-name: db-due-dark;
+}
+
+@keyframes db-due-dark {
+  0% {
+    box-shadow: 0 0 0 2px var(--db-surface), 0 0 0 2px rgba(227, 176, 75, 0.75);
+  }
+  60%,
+  100% {
+    box-shadow: 0 0 0 2px var(--db-surface), 0 0 0 11px rgba(227, 176, 75, 0);
+  }
+}
+
+#dynaboost-root.db-dark .db-sheet-mark {
+  color: #ffffff;
+}
+
+#dynaboost-root.db-dark .db-sheet-in {
+  background: linear-gradient(180deg, #1c2236, var(--db-surface) 70%);
+}
+
+#dynaboost-root.db-dark .db-panel {
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+}
+
+#dynaboost-root.db-dark .db-slot-full:hover,
+#dynaboost-root.db-dark .db-slot-full:focus-visible {
+  border-color: #3a4a72;
+  border-left-color: var(--db-gold);
+  background: #18223d;
+}
+
+#dynaboost-root.db-dark .db-tile-toggle[aria-pressed="true"] {
+  color: var(--db-ink);
+}
+
+#dynaboost-root.db-dark .db-arranging .db-arrange-done {
+  color: #ffffff;
+}
+
+#dynaboost-root.db-dark .db-ghost {
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+#dynaboost-root.db-dark .db-ctx-copied .db-ctx-copy,
+#dynaboost-root.db-dark .db-wallet-copied .db-wallet-copy,
+#dynaboost-root.db-dark .db-wallet-copied .db-wallet-copy:hover {
+  border-color: #4cc27a;
+  background: #123322;
+  color: #4cc27a;
+}
+
+#dynaboost-root.db-dark .db-ctx-copied .db-ctx-id,
+#dynaboost-root.db-dark .db-ctx-sub.db-ctx-sub-copied,
+#dynaboost-root.db-dark .db-wallet-copied .db-wallet-net {
+  color: #4cc27a;
+}
+
+#dynaboost-root.db-dark .db-ctx-sub.db-ctx-sub-failed {
+  color: #ff7b7b;
+}
+
+#dynaboost-root.db-dark .db-ctx-failed .db-ctx-copy,
+#dynaboost-root.db-dark .db-wallet-failed .db-wallet-copy,
+#dynaboost-root.db-dark .db-wallet-failed .db-wallet-net {
+  border-color: #ff7b7b;
+  background: #3a1616;
+  color: #ff7b7b;
+}
+
+#dynaboost-root.db-dark .db-slot-flash {
+  background: #2e2410;
+  color: #f0c774;
+}
+
+#dynaboost-root.db-dark .db-sec-note {
+  background: #3a1620;
+  color: #ff9aae;
+}
+
+#dynaboost-root.db-dark .db-thanks-stripe:hover,
+#dynaboost-root.db-dark .db-thanks-stripe:focus-visible {
+  color: #f0c774;
+}
+
+#dynaboost-root.db-dark .db-slot-tool {
+  background: var(--db-surface);
+}
+
+#dynaboost-root.db-dark .db-slot-full.db-slot-app:hover,
+#dynaboost-root.db-dark .db-slot-full.db-slot-app:focus-visible {
+  border-left-color: var(--db-blue-soft);
+}
+
+#dynaboost-root.db-dark .db-slot-app .db-slot-tool:hover,
+#dynaboost-root.db-dark .db-slot-app .db-slot-tool:focus-visible,
+#dynaboost-root.db-dark .db-slot-app.db-slot-flash {
+  background: var(--db-blue-tint);
+  color: var(--db-blue-soft);
+}
+
+#dynaboost-root.db-dark .db-pick {
+  box-shadow: 0 8px 21px rgba(0, 0, 0, 0.55);
+}
+
+#dynaboost-root.db-dark .db-slot-full.db-drag-src,
+#dynaboost-root.db-dark .db-slot-full.db-drag-src:hover {
+  border-color: var(--db-gold);
+  background: #2e2410;
+}
+
+#dynaboost-root.db-dark .db-slot-full.db-slot-app.db-drag-src,
+#dynaboost-root.db-dark .db-slot-full.db-slot-app.db-drag-src:hover {
+  border-color: var(--db-blue);
+  background: var(--db-blue-tint);
+}
+
+#dynaboost-root.db-dark .db-slot-tool:hover,
+#dynaboost-root.db-dark .db-slot-tool:focus-visible {
+  background: #2e2410;
+  color: #f0c774;
+}
+
+#dynaboost-root.db-dark .db-thanks-btn:hover,
+#dynaboost-root.db-dark .db-thanks-open .db-thanks-btn {
+  border-color: #6b2a38;
+  background: #2a1520;
+}
+
+#dynaboost-root.db-dark .db-plan-chip:hover,
+#dynaboost-root.db-dark .db-plan-chip[aria-pressed="true"] {
+  color: #f0c66e;
+}
+
+#dynaboost-root.db-dark .db-plan-chip[aria-pressed="true"] {
+  background: #3a2e12;
+}
+
+#dynaboost-root.db-dark .db-thanks-seg button[aria-pressed="true"] {
+  background: var(--db-tile);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+#dynaboost-root.db-dark .db-thanks-in {
+  background: linear-gradient(180deg, #1c2236, var(--db-surface) 70%);
+}
+
+/* The QR code keeps its own white square - a phone reads dark on light. */
+#dynaboost-root.db-dark .db-qr-in {
+  background: var(--db-surface-sunk);
+}
+
+/* Dialogs opened over the page from the panel follow it. */
+.db-overlay.db-dark .db-dialog {
+  background: #121a2f;
+  color: #e3e9f7;
+  color-scheme: dark;
+}
+
+.db-overlay.db-dark .db-dialog-head button,
+.db-overlay.db-dark .db-status,
+.db-overlay.db-dark .db-pin-form label,
+.db-overlay.db-dark .db-pin-note {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-output,
+.db-overlay.db-dark .db-pin-form input {
+  border-color: #26324f;
+  background: #0c1325;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-dialog-actions button {
+  border-color: #34436a;
+  background: #121a2f;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-dialog-actions button:hover {
+  border-color: #4d8dff;
+  color: #6aa2ff;
+}
+
+.db-overlay.db-dark .db-dialog-actions button.db-primary {
+  border-color: #1e6bff;
+  background: #1e6bff;
+  color: #fff;
+}
+
+.db-overlay.db-dark .db-dialog-actions button.db-ok,
+.db-overlay.db-dark .db-dialog-actions button.db-ok:hover {
+  border-color: #4cc27a;
+  background: #123322;
+  color: #4cc27a;
+}
+
+.db-overlay.db-dark .db-dialog-actions button.db-bad,
+.db-overlay.db-dark .db-dialog-actions button.db-bad:hover {
+  border-color: #ff7b7b;
+  background: #3a1616;
+  color: #ff7b7b;
+}
+
+/* ---------- Export dialog ---------- */
+
+.db-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483100;
+  background: rgba(6, 14, 34, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.db-dialog {
+  position: relative;
+  overflow: hidden;
+  width: 80%;
+  max-width: 900px;
+  max-height: 80%;
+  padding: 18px;
+  border-radius: 10px;
+  background: #fff;
+  color: #10224e;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.db-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.db-dialog-head button {
+  border: none;
+  background: none;
+  font-size: 18px;
+  color: #56637f;
+  cursor: pointer;
+}
+
+.db-status {
+  font-size: 14px;
+  color: #56637f;
+}
+
+.db-output {
+  flex: 1;
+  min-height: 300px;
+  width: 100%;
+  padding: 10px;
+  font: 13px ui-monospace, Consolas, monospace;
+  color: #10224e;
+  background: #f5f7fc;
+  border: 1px solid #dde3f0;
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.db-dialog-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.db-dialog-actions button {
+  padding: 8px 14px;
+  border: 1px solid #c6d0e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #10224e;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.db-dialog-actions button:hover {
+  border-color: var(--db-blue, #1e6bff);
+  color: #1e6bff;
+}
+
+/* ---------- My shortcuts dialog ---------- */
+
+.db-dialog.db-pins {
+  width: 500px;
+  max-width: calc(100% - 32px);
+  max-height: 86%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-size: 13.5px;
+}
+
+.db-pin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.db-pin-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #56637f;
+}
+
+.db-pin-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #c6d0e4;
+  border-radius: 6px;
+  font: 14px "Segoe UI", system-ui, sans-serif;
+  color: #10224e;
+  background: #fff;
+}
+
+.db-pin-form input:focus {
+  outline: 2px solid #1e6bff;
+  outline-offset: -1px;
+}
+
+.db-pin-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr);
+  gap: 10px;
+}
+
+.db-pin-fields > label {
+  min-width: 0;
+}
+
+.db-pin-fields[hidden] {
+  display: none;
+}
+
+.db-pin-note {
+  min-height: 1em;
+  font-size: 12.5px;
+  color: #56637f;
+}
+
+.db-pin-form .db-dialog-actions {
+  margin-top: -4px;
+}
+
+.db-dialog-actions button.db-primary {
+  background: #1e6bff;
+  border-color: #1e6bff;
+  color: #fff;
+  font-weight: 600;
+}
+
+.db-dialog-actions button.db-primary:hover {
+  background: #155ee0;
+  color: #fff;
+}
+
+.db-dialog-actions button.db-ok,
+.db-dialog-actions button.db-ok:hover {
+  border-color: #1c6b32;
+  background: #e4f4e8;
+  color: #1c6b32;
+}
+
+.db-dialog-actions button.db-bad,
+.db-dialog-actions button.db-bad:hover {
+  border-color: #a11a1a;
+  background: #fde8e8;
+  color: #a11a1a;
+}
+
+.db-dialog-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- Clear cache ----------
+   One row per kind of what the environment keeps: its box, its name and the
+   browser's name for it, what it holds now (gold), what it is under it. */
+
+.db-dialog.db-cc {
+  max-width: 560px;
+  max-height: 88%;
+}
+
+.db-cc-where {
+  font-size: 13.5px;
+  color: #56637f;
+}
+
+.db-cc-where b {
+  font-weight: 600;
+  color: #10224e;
+}
+
+.db-cc-warn {
+  padding: 8px 12px;
+  border-left: 3px solid #c42b1c;
+  border-radius: 6px;
+  background: #fde8e8;
+  color: #a11a1a;
+  font-size: 13px;
+}
+
+.db-cc-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #dde3f0;
+  border-radius: 8px;
+}
+
+.db-cc-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-top: 1px solid #edf1f8;
+  cursor: pointer;
+}
+
+.db-cc-row:first-child {
+  border-top: 0;
+}
+
+.db-cc-row:hover {
+  background: #f5f8ff;
+}
+
+.db-cc-row input,
+.db-cc-once input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  accent-color: #1e6bff;
+  cursor: pointer;
+}
+
+.db-cc-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.db-cc-name {
+  font-size: 14px;
+}
+
+.db-cc-name b {
+  font-weight: 600;
+}
+
+.db-cc-name code {
+  font: 12px ui-monospace, Consolas, monospace;
+  color: #56637f;
+}
+
+.db-cc-n {
+  margin-left: 6px;
+  font-size: 12px;
+  color: #9a6a12;
+}
+
+.db-cc-n:not(:empty)::before {
+  content: "\00b7  ";
+  color: #97a5c6;
+}
+
+.db-cc-w {
+  font-size: 12.5px;
+  color: #56637f;
+}
+
+.db-cc-keep {
+  font-size: 12.5px;
+  color: #56637f;
+}
+
+.db-cc-keep b {
+  font-weight: 600;
+  color: #1c6b32;
+}
+
+.db-cc-once {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: #10224e;
+  cursor: pointer;
+}
+
+.db-overlay.db-dark .db-cc-where,
+.db-overlay.db-dark .db-cc-w,
+.db-overlay.db-dark .db-cc-keep,
+.db-overlay.db-dark .db-cc-name code {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-cc-where b,
+.db-overlay.db-dark .db-cc-once {
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-cc-warn {
+  border-left-color: #ff7b7b;
+  background: #3a1616;
+  color: #ff7b7b;
+}
+
+.db-overlay.db-dark .db-cc-list {
+  border-color: #26324f;
+}
+
+.db-overlay.db-dark .db-cc-row {
+  border-top-color: #1d2742;
+}
+
+.db-overlay.db-dark .db-cc-row:hover {
+  background: #17213a;
+}
+
+.db-overlay.db-dark .db-cc-row input,
+.db-overlay.db-dark .db-cc-once input {
+  accent-color: #4d8dff;
+}
+
+.db-overlay.db-dark .db-cc-n {
+  color: #e3b04b;
+}
+
+.db-overlay.db-dark .db-cc-n:not(:empty)::before {
+  color: #5d6b8c;
+}
+
+.db-overlay.db-dark .db-cc-keep b {
+  color: #4cc27a;
+}
+
+/* ---------- Edit form / Open table: pick a solution ----------
+   A row per solution it is in: name, kind and version, the arrow it opens
+   with; the managed ones folded under a line of their own. */
+
+.db-dialog.db-solpick {
+  width: 480px;
+  max-width: calc(100% - 32px);
+  max-height: 80%;
+  /* Down only: the gold mark in the corner reaches past the edge on purpose. */
+  overflow: hidden auto;
+  font-size: 13.5px;
+}
+
+.db-sp-busy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0 4px;
+  color: #56637f;
+}
+
+.db-sp-note {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #56637f;
+}
+
+.db-sp-note.db-sp-bad {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fde8e8;
+  color: #7a1414;
+}
+
+.db-sp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.db-sp-row {
+  position: relative;
+  /* Over the page, outside #dynaboost-root: its width takes in the padding
+     and edges, or the list scrolls sideways. */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 8px 30px 8px 11px;
+  border: 1px solid #dde3f0;
+  /* A solution's edge is gold, as in My shortcuts (an app's is blue there). */
+  border-left: 3px solid #e3b04b;
+  border-radius: 7px;
+  background: #fff;
+  color: #10224e;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.db-sp-row:hover,
+.db-sp-row:focus-visible {
+  border-color: #1e6bff;
+  border-left-color: #e3b04b;
+  background: #f5f7fc;
+  outline: none;
+}
+
+/* The Default Solution in rose - opened only after a warning. */
+.db-sp-row.db-sp-default,
+.db-sp-row.db-sp-default:hover,
+.db-sp-row.db-sp-default:focus-visible {
+  border-left-color: #e0445f;
+}
+
+.db-sp-row.db-sp-managed,
+.db-sp-row.db-sp-managed:hover,
+.db-sp-row.db-sp-managed:focus-visible {
+  border-left-color: #c6d0e4;
+}
+
+.db-sp-row.db-sp-managed {
+  color: #56637f;
+}
+
+.db-sp-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.db-sp-meta {
+  font-size: 12px;
+  color: #56637f;
+  word-break: break-word;
+}
+
+.db-sp-tag {
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.db-sp-pin {
+  background: #fff7e6;
+  color: #7a5410;
+}
+
+.db-sp-go {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  transform: translateY(-50%);
+  color: #1e6bff;
+}
+
+.db-sp-more {
+  margin-top: 10px;
+}
+
+.db-sp-more summary {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  color: #56637f;
+  cursor: pointer;
+}
+
+.db-overlay.db-dark .db-sp-busy,
+.db-overlay.db-dark .db-sp-note,
+.db-overlay.db-dark .db-sp-meta,
+.db-overlay.db-dark .db-sp-more summary,
+.db-overlay.db-dark .db-sp-row.db-sp-managed {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-sp-note.db-sp-bad {
+  background: #3a1616;
+  color: #ffb3b3;
+}
+
+.db-overlay.db-dark .db-sp-row {
+  border-color: #26324f;
+  border-left-color: #e3b04b;
+  background: #18223d;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-sp-row:hover,
+.db-overlay.db-dark .db-sp-row:focus-visible {
+  border-color: #4d8dff;
+  border-left-color: #e3b04b;
+  background: #1e2a4a;
+}
+
+.db-overlay.db-dark .db-sp-row.db-sp-default,
+.db-overlay.db-dark .db-sp-row.db-sp-default:hover,
+.db-overlay.db-dark .db-sp-row.db-sp-default:focus-visible {
+  border-left-color: #ff6b84;
+}
+
+.db-overlay.db-dark .db-sp-row.db-sp-managed,
+.db-overlay.db-dark .db-sp-row.db-sp-managed:hover,
+.db-overlay.db-dark .db-sp-row.db-sp-managed:focus-visible {
+  border-left-color: #3a4a72;
+}
+
+.db-overlay.db-dark .db-sp-pin {
+  background: #3a2e12;
+  color: #f0c66e;
+}
+
+.db-overlay.db-dark .db-sp-go {
+  color: #6aa2ff;
+}
+
+/* ---------- Impersonate dialog ----------
+   A search over the environment's users: favorites and recent ones first, a
+   row per user with initials, name, email, business unit and a star. */
+
+/* ---------- Compare with... / Compare records dialogs ----------
+   The Impersonate dialog's search and rows, plus the record ids, the
+   "Ask before opening a tab in the background" switch and the question
+   asked before such a tab opens. */
+
+.db-dialog.db-imp.db-cmp {
+  width: 540px;
+}
+
+/* The steps, as a small vertical process: a dot per step on one line, the
+   line blue past a step that is done. */
+.db-cmp-flow {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.db-cmp-st {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 66px minmax(0, 1fr);
+  column-gap: 10px;
+  min-height: 0;
+  padding-bottom: 14px;
+}
+
+.db-cmp-st::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 19px;
+  bottom: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: #dde3f0;
+}
+
+.db-cmp-st.db-cmp-last {
+  flex: 1;
+  padding-bottom: 0;
+}
+
+.db-cmp-st.db-cmp-last::before {
+  display: none;
+}
+
+.db-cmp-st.db-cmp-done::before {
+  background: #1e6bff;
+}
+
+.db-cmp-dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  box-sizing: border-box;
+  border: 2px solid #c6d0e4;
+  border-radius: 50%;
+  background: #fff;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.db-cmp-done .db-cmp-dot {
+  border-color: #1e6bff;
+  background: #1e6bff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.db-cmp-k {
+  padding-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #56637f;
+}
+
+.db-cmp-v {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.db-cmp-here {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.db-cmp-sub {
+  margin-top: -5px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #56637f;
+}
+
+.db-cmp-seg {
+  display: inline-flex;
+  width: fit-content;
+  border: 1px solid #c6d0e4;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.db-cmp-seg button {
+  padding: 6px 14px;
+  border: none;
+  background: #fff;
+  color: #10224e;
+  font: 13px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.db-cmp-seg button + button {
+  border-left: 1px solid #c6d0e4;
+}
+
+.db-cmp-seg button[aria-pressed="true"] {
+  background: #10224e;
+  color: #fff;
+}
+
+.db-cmp-seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.db-cmp-rec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.db-cmp-rec[hidden] {
+  display: none;
+}
+
+.db-cmp .db-imp-list {
+  max-height: 34vh;
+}
+
+.db-overlay.db-dark .db-cmp-st::before {
+  background: #26324f;
+}
+
+.db-overlay.db-dark .db-cmp-st.db-cmp-done::before {
+  background: #4d8dff;
+}
+
+.db-overlay.db-dark .db-cmp-dot {
+  border-color: #34436a;
+  background: #121a2f;
+}
+
+.db-overlay.db-dark .db-cmp-done .db-cmp-dot {
+  border-color: #4d8dff;
+  background: #4d8dff;
+  box-shadow: inset 0 0 0 2px #121a2f;
+}
+
+.db-overlay.db-dark .db-cmp-k,
+.db-overlay.db-dark .db-cmp-sub {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-cmp-seg,
+.db-overlay.db-dark .db-cmp-seg button + button {
+  border-color: #34436a;
+}
+
+.db-overlay.db-dark .db-cmp-seg button {
+  background: #121a2f;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-cmp-seg button[aria-pressed="true"] {
+  background: #2c4a8a;
+  color: #fff;
+}
+
+.db-cmp-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #56637f;
+}
+
+.db-cmp-field span {
+  flex: none;
+  width: 92px;
+}
+
+.db-cmp-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #c6d0e4;
+  border-radius: 7px;
+  background: #fff;
+  color: #10224e;
+  font: 13px ui-monospace, Consolas, monospace;
+  outline: none;
+}
+
+.db-cmp-field input:focus {
+  border-color: #1e6bff;
+  box-shadow: 0 0 0 1px #1e6bff;
+}
+
+.db-cmp-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #eef2f9;
+  color: #56637f;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.db-cmp-empty {
+  padding: 4px 8px 6px;
+}
+
+/* The status icons (DynaBoost.status, code-view.js) in dialogs over the page:
+ * the tab colours they are written in. */
+.db-overlay {
+  --dbc-fg-e3b04b: #e3b04b;
+  --dbc-fg-1c9b4a: #1c9b4a;
+  --dbc-fg-c42b1c: #c42b1c;
+  --dbc-fg-fde8e8: #fde8e8;
+  --dbc-fg-c6d0e4: #c6d0e4;
+}
+
+/* Your environments: how the list stands, and the button that reads it. */
+.db-cmp-fetch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 9px 10px 9px 12px;
+  border: 1px solid #dde3f0;
+  border-radius: 8px;
+  background: #f7f9fd;
+}
+
+.db-cmp-fetch[hidden] {
+  display: none;
+}
+
+.db-cmp-fetch-none,
+.db-cmp-fetch-busy {
+  border-color: #b9cdf5;
+  background: #eef4ff;
+}
+
+.db-cmp-fetch-bad {
+  border-color: #f2c4c4;
+  background: #fdf3f3;
+}
+
+.db-cmp-fetch .db-st {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.db-cmp-fetch .db-st.db-st-busy {
+  width: 40px;
+  height: 26px;
+  margin: 0 -4px 0 -2px;
+}
+
+.db-cmp-fetch-t {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #56637f;
+}
+
+.db-cmp-fetch-t b {
+  font-size: 13px;
+  font-weight: 600;
+  color: #10224e;
+}
+
+.db-cmp-fetch-t [data-db="secs"] {
+  font-weight: 400;
+  color: #56637f;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-cmp-get {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #1e6bff;
+  border-radius: 7px;
+  background: #fff;
+  color: #1e6bff;
+  font: 600 12.5px "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.db-cmp-get svg {
+  width: 14px;
+  height: 14px;
+}
+
+.db-cmp-get:hover {
+  background: #e9f1ff;
+}
+
+.db-cmp-get:active {
+  transform: translateY(1px);
+}
+
+.db-cmp-get:focus-visible {
+  outline: 2px solid #1e6bff;
+  outline-offset: 2px;
+}
+
+.db-cmp-get.db-cmp-get-main {
+  background: #1e6bff;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(30, 107, 255, 0.35);
+}
+
+.db-cmp-get.db-cmp-get-main:hover {
+  background: #1557d6;
+  border-color: #1557d6;
+}
+
+.db-cmp-get[data-db="stop"] {
+  border-color: #c6d0e4;
+  color: #10224e;
+}
+
+.db-cmp-get[data-db="stop"]:hover {
+  border-color: #c42b1c;
+  background: #fdf3f3;
+  color: #a11a1a;
+}
+
+.db-cmp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.db-cmp-foot span {
+  cursor: help;
+}
+
+/* The on/off switch of the dialogs (Compare environments: "Ask before
+   opening a tab in the background"). Its name is from the Presenting
+   window, which is gone; the switch stays. */
+.db-pr-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 11px;
+  background: #c9d2e3;
+  cursor: pointer;
+  transition: background 0.18s;
+}
+
+.db-pr-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 34, 78, 0.3);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.db-pr-switch[aria-checked="true"] {
+  background: #1e6bff;
+}
+
+.db-pr-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+
+.db-pr-switch:focus-visible {
+  outline: 2px solid #3d8bff;
+  outline-offset: 2px;
+}
+
+.db-overlay.db-dark .db-pr-switch {
+  background: #3a4a72;
+}
+
+.db-overlay.db-dark .db-pr-switch::after {
+  background: #e3e9f7;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.db-overlay.db-dark .db-pr-switch[aria-checked="true"] {
+  background: #4d8dff;
+}
+
+.db-overlay.db-dark .db-pr-switch:focus-visible {
+  outline-color: #6aa2ff;
+}
+
+/* A small question: the smaller spiral, as in the panel's header. */
+.db-dialog.db-cmp-ask::after {
+  width: 150px;
+  height: 93px;
+  opacity: 0.3;
+}
+
+.db-dialog.db-cmp-ask {
+  width: 440px;
+  max-width: calc(100% - 32px);
+  font-size: 13.5px;
+  line-height: 1.45;
+  gap: 10px;
+}
+
+.db-cmp-text b {
+  font-weight: 600;
+}
+
+.db-cmp-dim {
+  font-size: 12.5px;
+  color: #56637f;
+}
+
+.db-cmp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  margin-left: auto;
+  font-size: 13px;
+  color: #10224e;
+  cursor: help;
+}
+
+.db-cmp-check input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.db-overlay.db-dark .db-cmp-field,
+.db-overlay.db-dark .db-cmp-dim {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-cmp-field input {
+  border-color: #26324f;
+  background: #0c1325;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-cmp-field input:focus {
+  border-color: #4d8dff;
+  box-shadow: 0 0 0 1px #4d8dff;
+}
+
+.db-overlay.db-dark .db-cmp-tag {
+  background: #1a2440;
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark {
+  --dbc-fg-1c9b4a: #4cc27a;
+  --dbc-fg-c42b1c: #ff7b7b;
+  --dbc-fg-fde8e8: #3a1616;
+  --dbc-fg-c6d0e4: #34436a;
+}
+
+.db-overlay.db-dark .db-cmp-fetch {
+  border-color: #26324f;
+  background: #0f172b;
+}
+
+.db-overlay.db-dark .db-cmp-fetch-none,
+.db-overlay.db-dark .db-cmp-fetch-busy {
+  border-color: #2f55a8;
+  background: #13234a;
+}
+
+.db-overlay.db-dark .db-cmp-fetch-bad {
+  border-color: #6b2a2a;
+  background: #2a1414;
+}
+
+.db-overlay.db-dark .db-cmp-fetch-t,
+.db-overlay.db-dark .db-cmp-fetch-t [data-db="secs"] {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-cmp-fetch-t b {
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-cmp-get {
+  border-color: #4d8dff;
+  background: #121a2f;
+  color: #6aa2ff;
+}
+
+.db-overlay.db-dark .db-cmp-get:hover {
+  background: #1a2a52;
+}
+
+.db-overlay.db-dark .db-cmp-get:focus-visible {
+  outline-color: #6aa2ff;
+}
+
+.db-overlay.db-dark .db-cmp-get.db-cmp-get-main {
+  background: #2f6bff;
+  border-color: #2f6bff;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.db-overlay.db-dark .db-cmp-get.db-cmp-get-main:hover {
+  background: #4d8dff;
+  border-color: #4d8dff;
+}
+
+.db-overlay.db-dark .db-cmp-get[data-db="stop"] {
+  border-color: #34436a;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-cmp-get[data-db="stop"]:hover {
+  border-color: #ff7b7b;
+  background: #2a1414;
+  color: #ff7b7b;
+}
+
+.db-overlay.db-dark .db-cmp-check {
+  color: #e3e9f7;
+}
+
+.db-dialog.db-imp {
+  width: 460px;
+  max-width: calc(100% - 32px);
+  max-height: 86%;
+  font-size: 13.5px;
+  gap: 10px;
+}
+
+.db-imp-working,
+.db-imp-working * {
+  cursor: progress !important;
+}
+
+.db-imp-lead {
+  margin-top: -4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #56637f;
+}
+
+.db-imp-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #b9d0ff;
+  border-radius: 8px;
+  background: #eef4ff;
+}
+
+.db-imp-now .db-imp-av {
+  background: #1e6bff;
+  color: #fff;
+}
+
+.db-imp-stop {
+  flex: none;
+  padding: 6px 13px;
+  border: 1px solid #c6d0e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #10224e;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.db-imp-stop:hover {
+  border-color: #e0445f;
+  color: #c62f4b;
+}
+
+.db-imp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #c6d0e4;
+  border-radius: 7px;
+  background: #fff;
+  color: #56637f;
+  cursor: text;
+}
+
+.db-imp-search:focus-within {
+  border-color: #1e6bff;
+  box-shadow: 0 0 0 1px #1e6bff;
+}
+
+.db-imp-search svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.db-imp-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: 14px "Segoe UI", system-ui, sans-serif;
+  color: #10224e;
+}
+
+.db-imp-label {
+  margin: 8px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #56637f;
+}
+
+.db-imp-label:first-child {
+  margin-top: 0;
+}
+
+.db-imp-note:empty,
+.db-imp-list:empty {
+  display: none;
+}
+
+.db-imp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow: auto;
+}
+
+.db-imp-row {
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.db-imp-row.db-imp-on {
+  border-color: #cfe0ff;
+  background: #e9f1ff;
+}
+
+.db-imp-row[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.db-imp-row.db-imp-busy {
+  opacity: 1;
+}
+
+.db-imp-av {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e9f1ff;
+  color: #1e6bff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.db-imp-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.db-imp-who b,
+.db-imp-who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-imp-who b {
+  font-weight: 600;
+}
+
+.db-imp-who span {
+  font-size: 12px;
+  color: #56637f;
+}
+
+.db-imp-go {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e6bff;
+  visibility: hidden;
+}
+
+.db-imp-on .db-imp-go,
+.db-imp-busy .db-imp-go {
+  visibility: visible;
+}
+
+/* Access: to User access - on the marked row and on the current user. */
+.db-imp-acc {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid #c6d0e4;
+  border-radius: 10px;
+  background: transparent;
+  color: #56637f;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.db-imp-on .db-imp-acc,
+.db-imp-now .db-imp-acc,
+.db-imp-acc:focus-visible {
+  visibility: visible;
+}
+
+.db-imp-acc:hover,
+.db-imp-acc:focus-visible {
+  border-color: #1e6bff;
+  color: #1e6bff;
+  outline: none;
+}
+
+.db-overlay.db-dark .db-imp-acc {
+  border-color: #34436a;
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-imp-acc:hover,
+.db-overlay.db-dark .db-imp-acc:focus-visible {
+  border-color: #4d8dff;
+  color: #6aa2ff;
+}
+
+/* The star shows on the marked row, on the current user and once lit. */
+.db-imp-star {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -4px -4px -2px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #8a97b5;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.db-imp-star svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+}
+
+.db-imp-on .db-imp-star,
+.db-imp-now .db-imp-star,
+.db-imp-star[aria-pressed="true"],
+.db-imp-star:focus-visible {
+  visibility: visible;
+}
+
+.db-imp-star:hover {
+  background: rgba(30, 107, 255, 0.1);
+  color: #1e6bff;
+}
+
+.db-imp-star[aria-pressed="true"],
+.db-imp-star[aria-pressed="true"]:hover {
+  color: #d99a1e;
+}
+
+.db-imp-star[aria-pressed="true"] svg {
+  fill: #e3b04b;
+}
+
+.db-imp-star:focus-visible {
+  outline: 2px solid #1e6bff;
+  outline-offset: -2px;
+}
+
+.db-imp-note {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #56637f;
+}
+
+.db-imp-note.db-imp-err {
+  color: #c62f4b;
+}
+
+.db-imp-foot {
+  padding-top: 9px;
+  border-top: 1px solid #dde3f0;
+  font-size: 12px;
+  color: #56637f;
+}
+
+.db-overlay.db-dark .db-imp-lead,
+.db-overlay.db-dark .db-imp-label,
+.db-overlay.db-dark .db-imp-who span,
+.db-overlay.db-dark .db-imp-note,
+.db-overlay.db-dark .db-imp-foot {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-imp-foot {
+  border-top-color: #26324f;
+}
+
+.db-overlay.db-dark .db-imp-note.db-imp-err {
+  color: #ff6b84;
+}
+
+.db-overlay.db-dark .db-imp-now {
+  border-color: #2f55a8;
+  background: #13234a;
+}
+
+.db-overlay.db-dark .db-imp-now .db-imp-av {
+  background: #1e6bff;
+  color: #fff;
+}
+
+.db-overlay.db-dark .db-imp-star {
+  color: #6f7fa6;
+}
+
+.db-overlay.db-dark .db-imp-star:hover {
+  background: rgba(77, 141, 255, 0.16);
+  color: #6aa2ff;
+}
+
+.db-overlay.db-dark .db-imp-star[aria-pressed="true"],
+.db-overlay.db-dark .db-imp-star[aria-pressed="true"]:hover {
+  color: #f0c060;
+}
+
+.db-overlay.db-dark .db-imp-star[aria-pressed="true"] svg {
+  fill: #f0c060;
+}
+
+.db-overlay.db-dark .db-imp-star:focus-visible {
+  outline-color: #4d8dff;
+}
+
+.db-overlay.db-dark .db-imp-stop {
+  border-color: #34436a;
+  background: #121a2f;
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-imp-stop:hover {
+  border-color: #ff6b84;
+  color: #ff6b84;
+}
+
+.db-overlay.db-dark .db-imp-search {
+  border-color: #26324f;
+  background: #0c1325;
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-imp-search:focus-within {
+  border-color: #4d8dff;
+  box-shadow: 0 0 0 1px #4d8dff;
+}
+
+.db-overlay.db-dark .db-imp-search input {
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-imp-row.db-imp-on {
+  border-color: #2c4a8a;
+  background: #172a55;
+}
+
+.db-overlay.db-dark .db-imp-av {
+  background: #172a55;
+  color: #6aa2ff;
+}
+
+.db-overlay.db-dark .db-imp-go {
+  color: #6aa2ff;
+}
+
+/* ---------- Open any table: Impersonate's dialog, and View or Form ---------- */
+
+.db-anyt-mode {
+  display: flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: #eef2f9;
+}
+
+.db-anyt-mode button {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #56637f;
+  font: 600 13px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.db-anyt-mode button:hover {
+  color: #10224e;
+}
+
+.db-anyt-mode button[aria-pressed="true"] {
+  border-color: #cfe0ff;
+  background: #ffffff;
+  color: #1e6bff;
+  box-shadow: 0 1px 3px rgba(16, 34, 78, 0.12);
+}
+
+.db-overlay.db-dark .db-anyt-mode {
+  background: #0c1325;
+}
+
+.db-overlay.db-dark .db-anyt-mode button {
+  color: #9aa8c7;
+}
+
+.db-overlay.db-dark .db-anyt-mode button:hover {
+  color: #e3e9f7;
+}
+
+.db-overlay.db-dark .db-anyt-mode button[aria-pressed="true"] {
+  border-color: #2c4a8a;
+  background: #172a55;
+  color: #6aa2ff;
+  box-shadow: none;
+}
+
+/* ---------- Impersonate on the page ----------
+   Outside #dynaboost-root, so it shows while the panel is closed: a blue
+   frame with a faint haze (click-through) and a tab on the bottom edge. God
+   mode keeps gold and the top edge, so the two never look alike. */
+
+#dynaboost-imp {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482001;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 3px rgba(30, 107, 255, 0.92), inset 0 0 90px 18px rgba(30, 107, 255, 0.13);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+#dynaboost-imp * {
+  box-sizing: border-box;
+}
+
+#dynaboost-imp .db-imp-tab {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 40px);
+  padding: 3px 5px 3px 11px;
+  border-radius: 10px 10px 0 0;
+  background: #1e6bff;
+  color: #fff;
+  box-shadow: 0 -2px 10px rgba(6, 14, 34, 0.25);
+  font-size: 13px;
+  line-height: 22px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+#dynaboost-imp svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+#dynaboost-imp .db-imp-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+#dynaboost-imp button {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+#dynaboost-imp .db-imp-name {
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+#dynaboost-imp .db-imp-name span {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#dynaboost-imp .db-imp-name svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.75;
+}
+
+#dynaboost-imp .db-imp-x {
+  width: 22px;
+  height: 22px;
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* The user has no security role in the environment: Dataverse refuses what
+   they read. White on the tab's blue - the tab is the same blue on a dark
+   page, so this needs no dark twin. */
+#dynaboost-imp .db-imp-warn {
+  padding: 0 8px;
+  border-radius: 9px;
+  background: #fff;
+  color: #a11a1a;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 18px;
+  cursor: help;
+}
+
+#dynaboost-imp .db-imp-warn[hidden] {
+  display: none;
+}
+
+#dynaboost-imp button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+#dynaboost-imp button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* On a dark page the frame and haze go a shade lighter; the tab keeps the
+   deeper blue. */
+#dynaboost-imp.db-dark {
+  box-shadow: inset 0 0 0 3px rgba(77, 141, 255, 0.95), inset 0 0 90px 18px rgba(77, 141, 255, 0.16);
+}
+
+#dynaboost-imp.db-dark .db-imp-tab {
+  background: #1e6bff;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Toast ----------
+   Outside #dynaboost-root, so it shows while the panel is closed. Bottom
+   right, stacked. */
+
+#dynaboost-toast {
+  --db-toast-bg: #ffffff;
+  --db-toast-line: #d3dbea;
+  --db-toast-ink: #10224e;
+  --db-toast-ink-soft: #56637f;
+  --db-toast-shadow: 0 8px 24px rgba(16, 34, 78, 0.16);
+  --db-toast-accent: #e3b04b;
+  --db-toast-mark: #1e6bff;
+  --db-toast-error: #d9473c;
+  --db-toast-hover: rgba(16, 34, 78, 0.07);
+  --db-toast-btn-line: #c3cde3;
+  --db-toast-btn-ink: #1e3a78;
+  --db-toast-btn-hover-line: #1e6bff;
+  --db-toast-btn-hover-ink: #1e6bff;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  pointer-events: none;
+}
+
+#dynaboost-toast.db-dark {
+  --db-toast-bg: #10224e;
+  --db-toast-line: #10224e;
+  --db-toast-ink: #eef3ff;
+  --db-toast-ink-soft: #97a5c6;
+  --db-toast-shadow: 0 8px 24px rgba(10, 23, 56, 0.32);
+  --db-toast-accent: #e3b04b;
+  --db-toast-mark: #1e6bff;
+  --db-toast-error: #e06055;
+  --db-toast-hover: rgba(255, 255, 255, 0.12);
+  --db-toast-btn-line: #35477a;
+  --db-toast-btn-ink: #cddaf6;
+  --db-toast-btn-hover-line: #3d8bff;
+  --db-toast-btn-hover-ink: #ffffff;
+}
+
+#dynaboost-toast * {
+  box-sizing: border-box;
+}
+
+.db-toast {
+  pointer-events: auto;
+  width: 348px;
+  padding: 11px 12px;
+  border: 1px solid var(--db-toast-line);
+  border-left: 3px solid var(--db-toast-accent);
+  border-radius: 8px;
+  background: var(--db-toast-bg);
+  color: var(--db-toast-ink);
+  box-shadow: var(--db-toast-shadow);
+  animation: db-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.db-toast-error {
+  border-left-color: var(--db-toast-error);
+}
+
+@keyframes db-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.db-toast-out {
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.db-toast-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.db-toast-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--db-toast-mark);
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.db-toast-error .db-toast-mark {
+  background: var(--db-toast-error);
+}
+
+.db-toast-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.db-toast-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.db-toast-sub {
+  font-size: 12.5px;
+  color: var(--db-toast-ink-soft);
+  line-height: 1.35;
+}
+
+.db-toast-sub:empty {
+  display: none;
+}
+
+.db-toast-close {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--db-toast-ink-soft);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.db-toast-close:hover {
+  background: var(--db-toast-hover);
+  color: var(--db-toast-ink);
+}
+
+.db-toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0 0 29px;
+}
+
+.db-toast-actions:empty {
+  display: none;
+}
+
+.db-toast-actions button {
+  padding: 5px 9px;
+  border: 1px solid var(--db-toast-btn-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--db-toast-btn-ink);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.db-toast-actions button:hover:enabled {
+  border-color: var(--db-toast-btn-hover-line);
+  color: var(--db-toast-btn-hover-ink);
+}
+
+.db-toast-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.db-toast-actions button.db-toast-done {
+  border-color: var(--db-toast-btn-hover-line);
+  color: var(--db-toast-btn-hover-line);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.db-toast-actions button:focus-visible {
+  outline: 2px solid var(--db-toast-btn-hover-line);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dynaboost-root * {
+    transition: none !important;
+  }
+
+  .db-toast {
+    animation: none;
+  }
+
+  .db-toast-out {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---------- What's new: the tour after an update (core.js) ---------- */
+
+#dynaboost-root {
+  --db-tour-card: #ffffff;
+  --db-tour-line: #d3dbea;
+  --db-tour-ink: #10224e;
+  --db-tour-soft: #56637f;
+  --db-tour-chip: #f5f7fc;
+  --db-tour-kick: #9a6a12;
+  --db-tour-btn: #1e3a78;
+  --db-tour-btn-line: #c3cde3;
+  --db-tour-dim: rgba(6, 14, 36, 0.45);
+  --db-tour-more-bg: #fff8e8;
+  --db-tour-more-line: #e8d3a3;
+  --db-tour-more-chip: #ffffff;
+  --db-tour-more-ink: #10224e;
+  /* the film card: a picture of the film, dark blue in both modes, YouTube's red play */
+  --db-tour-film-a: #1f56b0;
+  --db-tour-film-b: #06183f;
+  --db-tour-film-ink: #ffffff;
+  --db-tour-film-gold: #f2b32c;
+  --db-tour-film-red: #ff0000;
+}
+
+#dynaboost-root.db-dark {
+  --db-tour-card: #10224e;
+  --db-tour-line: #22356b;
+  --db-tour-ink: #eef3ff;
+  --db-tour-soft: #97a5c6;
+  --db-tour-chip: #1a2c5c;
+  --db-tour-kick: #f0c774;
+  --db-tour-btn: #cddaf6;
+  --db-tour-btn-line: #35477a;
+  --db-tour-dim: rgba(6, 14, 36, 0.6);
+  --db-tour-more-bg: rgba(227, 176, 75, 0.1);
+  --db-tour-more-line: #35477a;
+  --db-tour-more-chip: #1a2c5c;
+  --db-tour-more-ink: #cddaf6;
+  --db-tour-film-a: #1f56b0;
+  --db-tour-film-b: #06183f;
+  --db-tour-film-ink: #ffffff;
+  --db-tour-film-gold: #f2b32c;
+  --db-tour-film-red: #ff0000;
+}
+
+.db-panel.db-touring {
+  position: relative;
+}
+
+.db-tour-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--db-tour-dim);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+#dynaboost-root .db-tour-spot {
+  z-index: 6;
+  border-color: var(--db-gold);
+  box-shadow: 0 0 0 2px var(--db-gold), 0 0 0 6px rgba(227, 176, 75, 0.35), 0 0 22px rgba(227, 176, 75, 0.55);
+}
+
+/* A tool of another page, in the tour: lit as any other - in its colours, not
+   grey; the tip says where it works ("Not on this page"). */
+/* A part of the panel that is not a tool (the footer's tiles / list switch, the gear, a button of the record bar): over the dim too. */
+#dynaboost-root .db-view.db-tour-spot,
+#dynaboost-root .db-gear.db-tour-spot,
+#dynaboost-root .db-ctx-act.db-tour-spot {
+  position: relative;
+}
+
+#dynaboost-root .db-tile-away.db-tour-spot {
+  border: 1px solid var(--db-gold);
+  background: var(--db-tile);
+  color: var(--db-ink);
+}
+
+#dynaboost-root .db-tile-away.db-tour-spot svg {
+  filter: none;
+  opacity: 1;
+}
+
+#dynaboost-root .db-tile-away.db-tour-spot .db-tile-name {
+  opacity: 1;
+}
+
+/* A tool's settings: the pencil in the tile's corner - where a switch has its
+   switch - hidden until the pointer (or the keyboard) is on the tile. */
+.db-tile-set {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--db-ink-soft);
+  opacity: 0;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.db-tile-set svg {
+  width: 14px;
+  height: 14px;
+}
+
+.db-tile:hover .db-tile-set,
+.db-tile:focus-visible .db-tile-set,
+.db-tile-set:focus-visible {
+  opacity: 1;
+}
+
+.db-tile-set:hover,
+.db-tile-set:focus-visible {
+  background: var(--db-blue-tint);
+  color: var(--db-blue);
+  box-shadow: inset 0 0 0 1px var(--db-blue);
+  outline: none;
+}
+
+.db-tile-new {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--db-gold);
+  color: #3a2a05;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  letter-spacing: 0.04em;
+}
+
+/* Preview: a tool still being tried - a blue band at the tile's foot, in
+   the list a band down the row's right end; inside the frame, not on it. */
+.db-tile-preview {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 15px;
+  border-top: 1px solid #b9cdf5;
+  border-radius: 0 0 7px 7px;
+  background: #eef4ff;
+  color: #1e6bff;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 15px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.db-tile:has(.db-tile-preview) {
+  padding-bottom: 24px;
+}
+
+#dynaboost-root.db-list .db-tile:has(.db-tile-preview) {
+  padding-bottom: 0;
+  padding-right: 26px;
+}
+
+/* Read from the foot up: turned half round, so its line (border-right) shows on the left. */
+#dynaboost-root.db-list .db-tile-preview {
+  left: auto;
+  top: 0;
+  width: 18px;
+  height: auto;
+  border-top: 0;
+  border-right: 1px solid #b9cdf5;
+  border-radius: 7px 0 0 7px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 7.5px;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+}
+
+#dynaboost-root.db-dark .db-tile-preview {
+  border-color: #2c4a8a;
+  background: #172a55;
+  color: #8fb4ff;
+}
+
+.db-tour-tip .db-tile-new {
+  position: static;
+  display: inline-block;
+  vertical-align: 1px;
+}
+
+.db-tour-tip {
+  position: fixed;
+  z-index: 10;
+  width: 300px;
+  padding: 12px 14px 11px;
+  border: 1px solid var(--db-tour-line);
+  border-top: 3px solid var(--db-gold);
+  border-radius: 10px;
+  background: var(--db-tour-card);
+  color: var(--db-tour-ink);
+  box-shadow: 0 12px 32px rgba(10, 23, 56, 0.35);
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+  animation: db-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Its arrow, pointing at the tile on the right. */
+.db-tour-tip::after {
+  content: "";
+  position: absolute;
+  right: -8px;
+  top: var(--db-tour-y, 26px);
+  width: 14px;
+  height: 14px;
+  background: var(--db-tour-card);
+  border-right: 1px solid var(--db-tour-line);
+  border-top: 1px solid var(--db-tour-line);
+  transform: rotate(45deg);
+}
+
+.db-tour-k {
+  flex: 1;
+  min-width: 0;
+  color: var(--db-tour-kick);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.db-tour-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -2px;
+}
+
+.db-tour-t {
+  display: block;
+  margin: 2px 0 3px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.db-tour-p {
+  margin: 0;
+  color: var(--db-tour-soft);
+  font-size: 12.5px;
+}
+
+.db-tour-where {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 9px 0 2px;
+  padding: 5px 10px;
+  border: 1px solid var(--db-tour-line);
+  border-radius: 8px;
+  background: var(--db-tour-chip);
+  font-size: 12px;
+}
+
+.db-tour-where i {
+  color: var(--db-tour-kick);
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The last step's card: how many more, a few of them - a click, What's new. */
+#dynaboost-root .db-tour-more {
+  display: block;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 9px 10px;
+  border: 1px solid var(--db-gold);
+  border-radius: 8px;
+  background: var(--db-tour-more-bg);
+  color: var(--db-tour-ink);
+  text-align: left;
+  font: inherit;
+}
+
+#dynaboost-root .db-tour-more:hover {
+  box-shadow: 0 0 0 3px rgba(227, 176, 75, 0.22);
+}
+
+.db-tour-more-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.db-tour-more-h i {
+  color: var(--db-gold);
+  font-style: normal;
+}
+
+.db-tour-more-c {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.db-tour-more-c span {
+  padding: 1px 8px;
+  border: 1px solid var(--db-tour-more-line);
+  border-radius: 11px;
+  background: var(--db-tour-more-chip);
+  color: var(--db-tour-more-ink);
+  font-size: 11.5px;
+}
+
+.db-tour-more-c span.db-tour-more-rest {
+  border-style: dashed;
+  color: var(--db-tour-soft);
+}
+
+.db-tour-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.db-tour-dots {
+  flex: 1;
+  display: flex;
+  gap: 5px;
+}
+
+.db-tour-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--db-tour-line);
+}
+
+.db-tour-dots i.on {
+  background: var(--db-gold);
+}
+
+#dynaboost-root .db-tour-row button {
+  padding: 4px 11px;
+  border: 1px solid var(--db-tour-btn-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--db-tour-btn);
+  font-size: 12.5px;
+}
+
+#dynaboost-root .db-tour-row button:hover {
+  border-color: var(--db-gold);
+}
+
+#dynaboost-root .db-tour-row button:focus {
+  outline: none;
+}
+
+#dynaboost-root .db-tour-row button:focus-visible,
+#dynaboost-root .db-tour-x:focus-visible {
+  outline: 2px solid rgba(227, 176, 75, 0.6);
+  outline-offset: 2px;
+}
+
+#dynaboost-root .db-tour-row button.db-tour-go {
+  border-color: var(--db-gold);
+  background: var(--db-gold);
+  color: #3a2a05;
+  font-weight: 600;
+}
+
+#dynaboost-root .db-tour-row button.db-tour-go:hover {
+  background: #edc164;
+}
+
+#dynaboost-root .db-tour-x {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  /* 10 px to the gold top and to the right edge alike. */
+  margin: 0 -4px 0 0;
+  padding: 0;
+  border: 1px solid var(--db-tour-btn-line);
+  border-radius: 6px;
+  background: var(--db-tour-chip);
+  color: var(--db-tour-ink);
+}
+
+#dynaboost-root .db-tour-x svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+#dynaboost-root .db-tour-x:hover {
+  border-color: var(--db-gold);
+  background: rgba(227, 176, 75, 0.16);
+  color: var(--db-tour-ink);
+}
+
+/* The tour's first card after an update: the release's film on YouTube - a
+   picture of it drawn here (no image, nothing asked of YouTube until the
+   click), Tour -> goes on to the tiles. No tile, so no arrow. */
+.db-tour-tip.db-tour-tip-film::after {
+  display: none;
+}
+
+#dynaboost-root .db-tour-film {
+  position: relative;
+  display: block;
+  margin: 2px 0 10px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 120% 110% at 28% 40%, var(--db-tour-film-a) 0%, var(--db-tour-film-b) 100%);
+  color: var(--db-tour-film-ink);
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.db-tour-film-l {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.db-tour-film-n {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.db-tour-film-n img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.db-tour-film-k {
+  margin-top: 14px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--db-tour-film-gold);
+}
+
+.db-tour-film-v {
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1.5px;
+  color: var(--db-tour-film-gold);
+}
+
+.db-tour-film-play {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  width: 58px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 12px;
+  background: var(--db-tour-film-red);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.18s ease;
+}
+
+.db-tour-film-play::after {
+  content: '';
+  position: absolute;
+  left: 23px;
+  top: 11px;
+  border-left: 15px solid var(--db-tour-film-ink);
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+}
+
+/* YouTube's red play, as a film's picture has it; under the pointer a soft red
+   glow comes round it - nothing grows or moves */
+#dynaboost-root .db-tour-film:hover .db-tour-film-play {
+  box-shadow: 0 0 0 6px rgba(255, 0, 0, 0.22), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+#dynaboost-root .db-tour-film:focus-visible {
+  outline: 2px solid var(--db-gold);
+  outline-offset: 2px;
+}
+
+.db-tour-film em {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.72);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.db-tour-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 2px;
+  font-size: 11.5px;
+  color: var(--db-tour-soft);
+}
+
+.db-tour-note i {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 1.4px solid currentColor;
+  border-radius: 50%;
+  font: italic 700 9.5px/1 Georgia, serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-tour-film-play {
+    transition: none;
+  }
+}
+/* ---------- [season] The Christmas look (season.js) ----------
+   on until a release turns it off, unless switched off in Settings: the hat and the
+   snow in the header, the lights and the snow caps on a layer over the
+   panel (a child of the root, so the panel itself is not touched). Only
+   opacity and transform move; a closed panel is display: none. */
+
+#dynaboost-root .db-xm {
+  pointer-events: none;
+}
+
+#dynaboost-root .db-head > .db-xm-hat {
+  position: absolute;
+  z-index: 2;
+  width: 26px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+
+#dynaboost-root .db-head > .db-xm-hat svg {
+  display: block;
+}
+
+#dynaboost-root .db-head > .db-xm-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+#dynaboost-root .db-xm-snow i {
+  position: absolute;
+  top: -6px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.8;
+  animation: db-xm-fall linear infinite;
+}
+
+@keyframes db-xm-fall {
+  from {
+    transform: translate(0, 0) scale(var(--db-xm-s, 1));
+  }
+  to {
+    transform: translate(-10px, 90px) scale(var(--db-xm-s, 1));
+  }
+}
+
+#dynaboost-root > .db-xm-layer {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+#dynaboost-root .db-xm-lights,
+#dynaboost-root .db-xm-cap {
+  position: absolute;
+  left: 0;
+}
+
+#dynaboost-root .db-xm-lights svg,
+#dynaboost-root .db-xm-cap svg {
+  display: block;
+}
+
+#dynaboost-root .db-xm-wire {
+  stroke: #56637f;
+}
+
+#dynaboost-root.db-dark .db-xm-wire {
+  stroke: #5d6b8c;
+}
+
+#dynaboost-root .db-xm-b {
+  animation: db-xm-tw 2.4s ease-in-out infinite;
+}
+
+#dynaboost-root .db-xm-b:nth-of-type(3n) {
+  animation-delay: 0.8s;
+}
+
+#dynaboost-root .db-xm-b:nth-of-type(3n + 1) {
+  animation-delay: 1.6s;
+}
+
+@keyframes db-xm-tw {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+#dynaboost-root .db-xm-cap svg {
+  filter: drop-shadow(0 0.6px 0.8px rgba(30, 60, 120, 0.45));
+}
+
+#dynaboost-root .db-xm-snowcap {
+  fill: #ffffff;
+  stroke: #c6d3ec;
+}
+
+#dynaboost-root.db-dark .db-xm-cap svg {
+  filter: drop-shadow(0 0.6px 0.8px rgba(0, 0, 0, 0.5));
+}
+
+#dynaboost-root.db-dark .db-xm-snowcap {
+  fill: #e3e9f7;
+  stroke: #b8c6e4;
+}
+
+/* Arranging the panel: the footer's buttons are others then. */
+#dynaboost-root .db-panel.db-arranging ~ .db-xm-layer .db-xm-cap {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dynaboost-root .db-xm,
+  #dynaboost-root .db-xm * {
+    animation: none !important;
+  }
+}
+/* [/season] */

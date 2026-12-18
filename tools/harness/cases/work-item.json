@@ -1,0 +1,6 @@
+{
+  "feature": "src/features/ado-workitem.js",
+  "expose": ["build", "newContext", "stepsOf", "anonReset"],
+  "with": ["src/core.js"],
+  "viewport": [1000, 900]
+}

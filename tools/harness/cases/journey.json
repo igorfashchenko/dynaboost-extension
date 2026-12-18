@@ -1,0 +1,6 @@
+{
+  "feature": "src/features/journey.js",
+  "expose": ["buildHtml", "wire", "tidy", "whereBroken", "describe"],
+  "with": ["src/core.js", "src/theme-table.js", "src/code-view.js"],
+  "viewport": [1300, 760]
+}

@@ -1,0 +1,6 @@
+{
+  "feature": "src/features/form-field-edit.js",
+  "expose": [],
+  "with": ["src/core.js", "src/theme-table.js", "src/code-view.js", "src/features/form-logic.js", "src/features/form-dump.js"],
+  "viewport": [700, 560]
+}

@@ -1,0 +1,3 @@
+# Generated, with the XSLT engine inside as one long line of text: its bytes are
+# kept as they are on every machine, and it is not shown in diffs.
+src/features/xslt-fix-hook.js -text -diff
